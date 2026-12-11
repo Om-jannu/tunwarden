@@ -20,6 +20,8 @@ export type TunnelForm = {
   groups: string;
   auto_start: boolean;
   credential_patterns: string;
+  health_check: string;
+  health_timeout: string;
 };
 
 export type ProfileForm = { name: string; login: string; production: boolean; env: string };
@@ -73,6 +75,8 @@ export function tunnelForm(e: Entry | null): TunnelForm {
     groups: list(e?.groups).join(", "),
     auto_start: e?.auto_start === true,
     credential_patterns: list(e?.credential_patterns).join("\n"),
+    health_check: str(e?.health_check),
+    health_timeout: str(e?.health_timeout_secs),
   };
 }
 
@@ -117,6 +121,14 @@ export function tunnelFields(f: TunnelForm, old: Entry | null): Entry {
   put(out, "profile", f.profile);
   put(out, "groups", words(f.groups));
   put(out, "auto_start", f.auto_start);
+  const check = f.health_check.trim();
+  put(out, "health_check", check);
+  // A timeout without a check is an error in the config, so it goes with the check.
+  const timeout = check ? f.health_timeout.trim() : "";
+  if (timeout && (!/^\d+$/.test(timeout) || Number(timeout) < 1 || Number(timeout) > 30)) {
+    throw new Error("The health check timeout must be a whole number of seconds from 1 to 30");
+  }
+  put(out, "health_timeout_secs", timeout ? Number(timeout) : undefined);
   return out;
 }
 

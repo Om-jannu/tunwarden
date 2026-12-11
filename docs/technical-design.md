@@ -4,7 +4,7 @@ Status: Draft 2 · Date: 27 Nov 2026 · Scope: milestone M1 (core, daemon, CLI)
 
 Draft 2 makes Tunwarden generic (PRD Draft v3): profiles and logins replace gcloud projects, and the `command` type replaces `custom`, `gcloud-iap` and `kubectl-port-forward`. Section 16 summarises the change.
 
-This document covers how to build what the [PRD](../PRD%20Tunwarden%20–%20Tunnel%20Manager.md) asks for, and only the decisions that are expensive to change later. The PRD stays the source of truth for behavior. Where this document refines the PRD, section 13 lists the change so the PRD can be updated.
+This document covers how to build what the [PRD](PRD%20Tunwarden%20–%20Tunnel%20Manager.md) asks for, and only the decisions that are expensive to change later. The PRD stays the source of truth for behavior. Where this document refines the PRD, section 13 lists the change so the PRD can be updated.
 
 The desktop app (M3) is a thin client of the daemon protocol in section 5 and gets its own short design at the start of M3. Sleep/wake and network detection (M2) are in section 11.
 

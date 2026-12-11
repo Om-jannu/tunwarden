@@ -4,7 +4,11 @@
 //! fake-tunnel [--listen ADDR:PORT]... [--listen-after DUR]
 //!             [--print TEXT] [--print-stdout TEXT] [--print-after DUR] [--print-env NAME]
 //!             [--spawn-child] [--ignore-sigterm] [--exit-after DUR] [--exit-code N]
+//!             [--require-file PATH] [--hang]
 //! ```
+//!
+//! `--require-file` exits 0 at once if PATH exists and 1 if not, and `--hang`
+//! never returns: both imitate a health check command.
 //!
 //! Durations are like `500ms` or `2s`. Without `--exit-after` it runs until
 //! killed. `--spawn-child` starts a second fake-tunnel that sleeps forever, to
@@ -29,6 +33,8 @@ struct Opts {
     exit_after: Option<Duration>,
     exit_code: i32,
     sleep_forever: bool,
+    require_file: Option<std::path::PathBuf>,
+    hang: bool,
 }
 
 fn main() {
@@ -40,6 +46,14 @@ fn main() {
         }
     };
 
+    if let Some(path) = &opts.require_file {
+        std::process::exit(i32::from(!path.exists()));
+    }
+    if opts.hang {
+        loop {
+            std::thread::sleep(Duration::from_secs(3600));
+        }
+    }
     if opts.ignore_sigterm {
         ignore_sigterm();
     }
@@ -146,6 +160,8 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Opts, String> {
                 o.exit_code = value()?.parse().map_err(|e| format!("--exit-code: {e}"))?
             }
             "--sleep-forever" => o.sleep_forever = true,
+            "--hang" => o.hang = true,
+            "--require-file" => o.require_file = Some(value()?.into()),
             other => return Err(format!("unknown argument {other}")),
         }
     }

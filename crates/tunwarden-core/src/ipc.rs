@@ -3,8 +3,12 @@
 //! - macOS and Linux: a Unix domain socket in the private state directory, mode
 //!   0600. macOS limits socket paths to about 104 bytes, so a long state
 //!   directory falls back to a short path in the per-user temp directory.
-//! - Windows: a named pipe that refuses remote clients. Restricting it to the
-//!   current user with an explicit security descriptor waits for spike S3.
+//! - Windows: a named pipe that refuses remote clients. Other local users are
+//!   kept out by a token: the daemon writes a random secret to a file in the
+//!   private state directory and only accepts a `hello` that carries it. The
+//!   directory is readable by the current user alone, so only that user can
+//!   read the token. (An explicit security descriptor on the pipe would need
+//!   `unsafe`, which this workspace denies.)
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -63,6 +67,46 @@ fn fnv(path: &Path) -> u64 {
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     hash
+}
+
+/// The file holding the connection token (see the module notes).
+const TOKEN_FILE: &str = "ipc.token";
+
+fn token_path(state_dir: &Path) -> PathBuf {
+    state_dir.join(TOKEN_FILE)
+}
+
+/// Writes a new random token for this daemon and returns it.
+pub fn create_token(state_dir: &Path) -> io::Result<String> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|e| io::Error::other(format!("no random numbers: {e}")))?;
+    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    crate::fsutil::write_atomic(&token_path(state_dir), token.as_bytes())?;
+    Ok(token)
+}
+
+/// The token a daemon of this state directory wrote, if there is one.
+pub fn read_token(state_dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(token_path(state_dir)).ok()?;
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+/// Removes the token file, when the daemon stops.
+pub fn remove_token(state_dir: &Path) {
+    let _ = std::fs::remove_file(token_path(state_dir));
+}
+
+/// Whether `given` is the `expected` token. Compares every byte, so the time
+/// taken does not tell a guesser how many leading bytes were right.
+pub fn token_matches(expected: &str, given: Option<&str>) -> bool {
+    let Some(given) = given else { return false };
+    let (a, b) = (expected.as_bytes(), given.as_bytes());
+    let mut diff = a.len() ^ b.len();
+    for i in 0..a.len().max(b.len()) {
+        diff |= usize::from(a.get(i).copied().unwrap_or(0) ^ b.get(i).copied().unwrap_or(0));
+    }
+    diff == 0
 }
 
 /// Whether a connect error means "no daemon is listening".
@@ -245,6 +289,32 @@ mod tests {
             Endpoint::Socket(long),
             "stable for client and daemon"
         );
+    }
+
+    #[test]
+    fn tokens_are_random_stored_privately_and_compared_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = create_token(dir.path()).unwrap();
+        assert_eq!(a.len(), 64);
+        assert_eq!(read_token(dir.path()), Some(a.clone()));
+        let b = create_token(dir.path()).unwrap();
+        assert_ne!(a, b, "a new daemon gets a new token");
+        assert!(token_matches(&b, Some(&b)));
+        assert!(!token_matches(&b, Some(&a)));
+        assert!(!token_matches(&b, Some(&b[..63])));
+        assert!(!token_matches(&b, Some(&format!("{b}0"))));
+        assert!(!token_matches(&b, None));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(token_path(dir.path()))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o077, 0, "only the owner can read it");
+        }
+        remove_token(dir.path());
+        assert_eq!(read_token(dir.path()), None);
     }
 
     #[test]

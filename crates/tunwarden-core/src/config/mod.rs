@@ -26,15 +26,17 @@ use locate::Locator;
 pub use locate::{FieldPath, Position};
 
 use crate::paths::{Env, SystemEnv, expand_tilde};
-use crate::types::{self, Report, TunnelKind, TypeSettings, split_command_line};
+use crate::types::{self, Readiness, Report, TunnelKind, TypeSettings, split_command_line};
 
 /// The newest config schema version this build understands (FR-50).
 pub const CURRENT_VERSION: u32 = 1;
 
 const MAX_NAME_LEN: usize = 64;
+/// How long one health check may run unless `health_timeout_secs` says otherwise.
+const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Tunnel fields handled by core. Everything else in a tunnel table belongs to its type.
-const COMMON_TUNNEL_KEYS: [&str; 9] = [
+const COMMON_TUNNEL_KEYS: [&str; 11] = [
     "name",
     "type",
     "profile",
@@ -44,10 +46,33 @@ const COMMON_TUNNEL_KEYS: [&str; 9] = [
     "auto_restart",
     "max_retries",
     "health_interval_secs",
+    "health_check",
+    "health_timeout_secs",
 ];
 
 // ---------------------------------------------------------------------------
 // Validated model
+
+/// A command that decides whether a running tunnel really works. It runs
+/// every `health_interval`; exit status 0 means healthy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HealthCheck {
+    /// The command line split into words, without a shell.
+    pub words: Vec<String>,
+    /// How long one run may take before it counts as failed.
+    pub timeout: Duration,
+}
+
+/// Where the `[[tunnels]]` entry named `name` starts in the config text.
+pub fn tunnel_position(source: &str, name: &str) -> Option<Position> {
+    let doc = source.parse::<toml_edit::DocumentMut>().ok()?;
+    let index = doc
+        .get("tunnels")?
+        .as_array_of_tables()?
+        .iter()
+        .position(|t| t.get("name").and_then(toml_edit::Item::as_str) == Some(name))?;
+    Some(Locator::new(source).position(&FieldPath::root().key("tunnels").index(index)))
+}
 
 /// A loaded, validated config.
 #[derive(Clone, Debug, PartialEq)]
@@ -153,6 +178,8 @@ pub struct TunnelConfig {
     pub auto_restart: bool,
     pub max_retries: u32,
     pub health_interval: Duration,
+    /// A command that must succeed for a running tunnel to count as healthy.
+    pub health_check: Option<HealthCheck>,
     /// The type's own validated fields.
     pub type_settings: TypeSettings,
 }
@@ -340,6 +367,8 @@ struct RawTunnel {
     auto_restart: Option<bool>,
     max_retries: Option<i64>,
     health_interval_secs: Option<i64>,
+    health_check: Option<String>,
+    health_timeout_secs: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -708,6 +737,7 @@ impl Ctx<'_> {
             None => Duration::from_secs(15),
         };
 
+        let health_check = self.health_check(raw.health_check, raw.health_timeout_secs, path, env);
         let type_settings = types::parse_settings(
             kind,
             &settings,
@@ -718,7 +748,7 @@ impl Ctx<'_> {
             &COMMON_TUNNEL_KEYS,
         )?;
 
-        Some(TunnelConfig {
+        let config = TunnelConfig {
             name: raw.name,
             kind,
             profile,
@@ -728,8 +758,54 @@ impl Ctx<'_> {
             auto_restart: raw.auto_restart.unwrap_or(true),
             max_retries,
             health_interval,
+            health_check,
             type_settings,
-        })
+        };
+        // Checks run together with the port probe, which only tunnels judged by
+        // their listening ports have.
+        if config.health_check.is_some() && !matches!(config.readiness(), Readiness::Listening(_)) {
+            self.err(
+                &path.key("health_check"),
+                "needs a tunnel that is ready when its local port listens; add a forward with a local_port (and leave `readiness` unset or \"port\")".to_owned(),
+            );
+        }
+        Some(config)
+    }
+
+    /// `health_check` and `health_timeout_secs`.
+    fn health_check(
+        &mut self,
+        command: Option<String>,
+        timeout: Option<i64>,
+        path: &FieldPath,
+        env: &dyn Env,
+    ) -> Option<HealthCheck> {
+        let timeout = match timeout {
+            Some(v) => self
+                .range(v, 1, 30, "seconds", &path.key("health_timeout_secs"))
+                .map_or(HEALTH_TIMEOUT, Duration::from_secs),
+            None => HEALTH_TIMEOUT,
+        };
+        let Some(command) = command else {
+            if timeout != HEALTH_TIMEOUT {
+                self.err(
+                    &path.key("health_timeout_secs"),
+                    "has no effect without `health_check`".to_owned(),
+                );
+            }
+            return None;
+        };
+        match split_command_line(&command, env) {
+            Ok(words) if words.is_empty() => {
+                self.err(&path.key("health_check"), "is empty".to_owned());
+                None
+            }
+            Ok(words) => Some(HealthCheck { words, timeout }),
+            Err(problem) => {
+                self.err(&path.key("health_check"), problem);
+                None
+            }
+        }
     }
 
     fn profile_ref(

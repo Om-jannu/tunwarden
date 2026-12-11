@@ -16,6 +16,7 @@ description = "Core library for Tunwarden, a cross-platform tunnel manager"
 workspace = true
 
 [dependencies]
+getrandom = "0.3.4"
 humantime = "2.4.0"
 listeners = "0.6.1"
 process-wrap = { version = "11.0.0", default-features = false, features = ["tokio1", "process-group", "job-object", "kill-on-drop", "creation-flags"] }

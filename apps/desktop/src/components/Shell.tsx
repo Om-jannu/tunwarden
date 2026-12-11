@@ -1,8 +1,9 @@
+import { useEffect, useRef, useState } from "react";
 import { ActivityIcon, KeyRoundIcon, SettingsIcon, StethoscopeIcon, WaypointsIcon } from "lucide-react";
 import { smallPortal } from "@/art/pixels";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
-import { health, summary } from "@/logic";
+import { announce, health, summary } from "@/logic";
 import { useStore, type View } from "@/store";
 import { LAMP, Pixels } from "./Pixels";
 
@@ -13,6 +14,23 @@ const NAV: { value: View; label: string; icon: typeof ActivityIcon }[] = [
   { value: "doctor", label: "Doctor", icon: StethoscopeIcon },
   { value: "settings", label: "Settings", icon: SettingsIcon },
 ];
+
+/** Says state changes to a screen reader, without showing anything. */
+export function StateAnnouncer() {
+  const tunnels = useStore((s) => s.tunnels);
+  const previous = useRef(tunnels);
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const said = announce(previous.current, tunnels);
+    previous.current = tunnels;
+    if (said) setText(said);
+  }, [tunnels]);
+  return (
+    <div role="status" aria-live="polite" className="sr-only">
+      {text}
+    </div>
+  );
+}
 
 /** The window's left column: the mark and overall state, then the pages. On
  *  macOS the traffic lights sit in its top strip, which drags the window. */

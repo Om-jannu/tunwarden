@@ -73,6 +73,63 @@ jobs:
             sh apps/desktop/scripts/smoke.sh "$PWD/target/debug/tunwarden-desktop" "$PWD/target/debug/fake-tunnel"
           fi
 
+  # The built app, driven like a user through WebDriver (tauri-driver):
+  # starting and stopping tunnels, groups, pins, and the popover's web view.
+  # Linux and Windows only: WebDriver does not support macOS, which keeps the
+  # smoke test above and the manual checklist (docs/desktop.md D13). The tray
+  # icon itself cannot be clicked through WebDriver, so it stays a manual check.
+  e2e:
+    name: e2e (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      # Where the app's config, state and logs go, so a failed run can upload them.
+      E2E_WORK_DIR: ${{ runner.temp }}/tunwarden-e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux webview, tray libraries and WebDriver
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev webkit2gtk-driver xvfb dbus-x11
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: tauri-driver
+        run: cargo install tauri-driver --locked
+      # The Edge driver must match the installed WebView2, so the tool looks the
+      # version up and downloads that driver into the current directory.
+      - name: Edge driver (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo install --git https://github.com/chippers/msedgedriver-tool
+          & "$HOME/.cargo/bin/msedgedriver-tool.exe"
+          $PWD.Path >> $env:GITHUB_PATH
+      - name: Build the app, the CLI and the fake tunnel
+        run: |
+          cargo build -p tunwarden-cli -p fake-tunnel
+          pnpm --filter tunwarden-desktop exec tauri build --debug --no-bundle
+      - name: Run the tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a dbus-launch --exit-with-session pnpm --filter tunwarden-desktop e2e
+      - name: Run the tests (Windows)
+        if: runner.os == 'Windows'
+        run: pnpm --filter tunwarden-desktop e2e
+      - name: Keep the app's logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-logs-${{ matrix.os }}
+          path: ${{ runner.temp }}/tunwarden-e2e
+          if-no-files-found: ignore
   # The SSH types against real OpenSSH servers in Docker (PRD AC-11). Linux
   # only: GitHub's macOS and Windows runners cannot run Linux containers.
   ssh-integration:

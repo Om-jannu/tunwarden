@@ -106,7 +106,7 @@ export function mockApi(options: { configExists?: boolean } = {}): Api {
       configExists = true;
       return "~/.config/tunwarden/config.toml";
     },
-    openConfig: async () => {},
+    openConfig: async (tunnel) => (tunnel ? 7 : null),
     importPreview: async (text) => ({
       tunnels: text.trim()
         ? [
@@ -137,6 +137,10 @@ export function mockApi(options: { configExists?: boolean } = {}): Api {
       const base = Date.now() - LOG.length * 1000;
       return { lines: LOG.slice(-lines).map((l, i) => `${new Date(base + i * 1000).toISOString()} ${l}`) };
     },
+    logsFollow: async () => 1,
+    logsUnfollow: async () => {},
+    onLogLine: async () => () => {},
+    onLogEnd: async () => () => {},
     authStatus: async () => ({
       logins: [{ name: "google", profiles: ["staging", "prod"], checkable: true, result: "expired", detail: "Reauthentication failed", checked_at: new Date().toISOString(), active_tunnels: [] }],
     }),

@@ -1,7 +1,9 @@
 // App state, fed by daemon events. Screens read from here and call `act`.
 import { create } from "zustand";
 import { api, asFailure, selector, type Action, type ConfigInfo, type Failure } from "./api";
+import { toast } from "@/components/ui/toast";
 import { Notifier } from "./logic";
+import { loadPrefs, savePrefs, type Prefs } from "./prefs";
 import type { TableName } from "./forms";
 import type { ActivityEvent, LoginView, Selector, TunnelView } from "./protocol";
 
@@ -32,6 +34,9 @@ type Store = {
   confirm: Pending | null;
   quitOpen: boolean;
   busy: Record<string, boolean>;
+  /** View preferences kept on this machine (see prefs.ts). */
+  prefs: Prefs;
+  setPrefs(p: Partial<Prefs>): void;
   start(): Promise<void>;
   refreshConfig(): Promise<void>;
   setOpen(name: string | null): void;
@@ -43,6 +48,10 @@ type Store = {
   setView(v: View): void;
   edit(e: Editing | null): void;
   loadLogins(): Promise<void>;
+  /** Puts a tunnel in a group (a config edit that keeps its other groups). */
+  addToGroup(tunnel: string, group: string): Promise<void>;
+  /** Removes an entry and offers to put it back. Throws what the daemon says if it refuses. */
+  removeWithUndo(table: TableName, name: string): Promise<void>;
 };
 
 let notifier: Notifier | null = null;
@@ -68,6 +77,12 @@ export const useStore = create<Store>((set, get) => ({
   confirm: null,
   quitOpen: false,
   busy: {},
+  prefs: loadPrefs(),
+  setPrefs(p) {
+    const prefs = { ...get().prefs, ...p };
+    savePrefs(prefs);
+    set({ prefs });
+  },
 
   async start() {
     const a = await api();
@@ -86,6 +101,9 @@ export const useStore = create<Store>((set, get) => ({
         case "tunnel": {
           const before = get().tunnels?.find((t) => t.name === e.view.name)?.state;
           notifier?.observe(before, e.view);
+          if (e.view.state === "starting" && before !== "starting") {
+            get().setPrefs({ lastStarted: { ...get().prefs.lastStarted, [e.view.name]: Date.now() } });
+          }
           set((s) => ({
             tunnels: s.tunnels
               ? s.tunnels.some((t) => t.name === e.view.name)
@@ -165,6 +183,44 @@ export const useStore = create<Store>((set, get) => ({
     } finally {
       set((s) => ({ busy: Object.fromEntries(Object.entries(s.busy).filter(([n]) => !chosen.some((t) => t.name === n))) }));
     }
+  },
+
+  async addToGroup(tunnel, group) {
+    const a = await api();
+    try {
+      const old = (await a.configEntries()).tunnels.find((t) => t.name === tunnel);
+      if (!old) throw new Error(`No tunnel named ${tunnel} in the config file.`);
+      const groups = Array.isArray(old.groups) ? old.groups.map(String) : [];
+      if (groups.includes(group)) return;
+      const { name: _name, ...rest } = old;
+      const fields = { ...rest, groups: [...groups, group] };
+      await a.saveEntry("tunnels", tunnel, old, fields);
+      toast.add({ title: `${tunnel} is now in ${group}`, timeout: 2500 });
+    } catch (e) {
+      toast.add({ title: `Cannot add ${tunnel} to ${group}`, description: asFailure(e).message });
+    }
+  },
+
+  async removeWithUndo(table, name) {
+    const a = await api();
+    const old = (await a.configEntries())[table].find((e) => e.name === name);
+    await a.removeEntry(table, name);
+    const restore = async () => {
+      if (!old) return;
+      const { name: _name, ...fields } = old;
+      try {
+        await a.saveEntry(table, name, null, fields);
+        toast.add({ title: `Restored ${name}`, description: "It is at the end of the config file, and stopped.", timeout: 4000 });
+        if (table !== "tunnels") void loadLogins();
+      } catch (e) {
+        toast.add({ title: `Cannot restore ${name}`, description: asFailure(e).message });
+      }
+    };
+    toast.add({
+      title: `Removed ${name}`,
+      timeout: 8000,
+      actionProps: old ? { children: "Undo", onClick: () => void restore() } : undefined,
+    });
   },
 
   async restartDaemon() {

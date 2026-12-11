@@ -166,6 +166,23 @@ function TunnelFields({ f, set, profiles, bad, creating }: FieldProps & { f: Tun
           <FieldDescription>Optional. Output lines that mean the credentials need fixing, one per line; the tunnel then stops instead of retrying.</FieldDescription>
         </Field>
       )}
+      <Field data-invalid={bad.has("health_check") || undefined}>
+        <FieldLabel htmlFor="t-health">Health check</FieldLabel>
+        <div className="flex gap-2">
+          <Input id="t-health" value={f.health_check} onChange={(e) => set({ ...f, health_check: e.target.value })} className="flex-1 font-mono text-[12px]" placeholder="pg_isready -h 127.0.0.1 -p 5433" />
+          <Input
+            aria-label="Health check timeout in seconds"
+            value={f.health_timeout}
+            onChange={(e) => set({ ...f, health_timeout: e.target.value })}
+            inputMode="numeric"
+            placeholder="5"
+            title="Timeout in seconds (1 to 30)"
+            className="w-16"
+            disabled={!f.health_check.trim()}
+          />
+        </div>
+        <FieldDescription>Optional. A command that must exit 0 for the tunnel to count as running; it runs every health interval. The box on the right is its timeout in seconds. Needs a local port forward.</FieldDescription>
+      </Field>
       <Field orientation="horizontal">
         <Switch id="t-auto" checked={f.auto_start} onCheckedChange={(v) => set({ ...f, auto_start: v })} />
         <FieldLabel htmlFor="t-auto">Start when the daemon starts</FieldLabel>

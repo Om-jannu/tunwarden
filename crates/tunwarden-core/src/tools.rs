@@ -146,8 +146,8 @@ pub fn known_dirs(env: &impl Env, os: Os) -> Vec<PathBuf> {
     dirs.into_iter().flatten().collect()
 }
 
-/// The programs a config needs: every tunnel's program and every login's
-/// `check` and `login` program. In config order, without repeats.
+/// The programs a config needs: every tunnel's program, every tunnel's
+/// `health_check` program and every login's `check` and `login` program. In config order, without repeats.
 pub fn needed(config: &Config) -> Vec<Program> {
     let mut out: Vec<Program> = Vec::new();
     let mut add = |p: Program| {
@@ -161,6 +161,11 @@ pub fn needed(config: &Config) -> Vec<Program> {
     for l in &config.logins {
         for words in [&l.check, &l.login].into_iter().flatten() {
             add(Program::Command(words[0].clone()));
+        }
+    }
+    for t in &config.tunnels {
+        if let Some(h) = &t.health_check {
+            add(Program::Command(h.words[0].clone()));
         }
     }
     out
@@ -357,5 +362,17 @@ mod tests {
             ),
             Err(ResolveError::PathMissing(_))
         ));
+    }
+
+    #[test]
+    fn a_health_check_program_is_needed() {
+        let src = "version = 1\n[[tunnels]]\nname = \"db\"\ncommand = \"tool\"\nforwards = [{ local_port = 5433 }]\nhealth_check = \"pg_isready -p 5433\"\n";
+        let config = crate::config::parse(
+            src,
+            std::path::Path::new("config.toml"),
+            &FakeEnv::with_home("/nohome"),
+        )
+        .unwrap();
+        assert_eq!(needed(&config), [cmd("tool"), cmd("pg_isready")]);
     }
 }

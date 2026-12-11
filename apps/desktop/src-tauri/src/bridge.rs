@@ -28,6 +28,11 @@ pub struct Bridge {
     pub last: Mutex<Option<StatusResult>>,
     /// Whether the system uses a dark appearance, for the tray icon's ink.
     pub dark: std::sync::atomic::AtomicBool,
+    /// The open log streams, one per tunnel (see `logs_follow`).
+    pub streams:
+        Mutex<std::collections::HashMap<String, (u64, tauri::async_runtime::JoinHandle<()>)>>,
+    /// Numbers the streams, so a late `logs_unfollow` cannot stop a newer one.
+    pub next_stream: std::sync::atomic::AtomicU64,
 }
 
 /// An error for the web view: what happened and, if known, what to do.
@@ -78,6 +83,8 @@ impl Bridge {
             cli: find_cli(),
             last: Mutex::new(None),
             dark: std::sync::atomic::AtomicBool::new(false),
+            streams: Mutex::new(std::collections::HashMap::new()),
+            next_stream: std::sync::atomic::AtomicU64::new(1),
         })
     }
 
@@ -161,9 +168,15 @@ pub fn init_example(bridge: tauri::State<'_, Bridge>) -> Res<String> {
     Ok(path.display().to_string())
 }
 
-/// Opens the config file in the default editor.
+/// Opens the config file in the default editor. Returns the line where the
+/// `[[tunnels]]` entry of `tunnel` starts, so the view can say where to look:
+/// the default editors cannot be told to jump to a line.
 #[tauri::command]
-pub fn open_config(bridge: tauri::State<'_, Bridge>) -> Res<()> {
+pub fn open_config(bridge: tauri::State<'_, Bridge>, tunnel: Option<String>) -> Res<Option<usize>> {
+    let line = tunnel.and_then(|name| {
+        let text = std::fs::read_to_string(&bridge.config_path).ok()?;
+        config::tunnel_position(&text, &name).map(|p| p.line)
+    });
     let path = bridge.config_path.as_os_str();
     let result = match Os::current() {
         Os::MacOs => std::process::Command::new("open")
@@ -174,7 +187,7 @@ pub fn open_config(bridge: tauri::State<'_, Bridge>) -> Res<()> {
         Os::Windows => std::process::Command::new("notepad").arg(path).spawn(),
     };
     result
-        .map(|_| ())
+        .map(|_| line)
         .map_err(|e| format!("cannot open the config file: {e}").into())
 }
 
@@ -339,6 +352,71 @@ pub async fn logs_tail(
     let mut c = bridge.client().await?;
     Ok(c.call(method::LOGS_TAIL, LogsParams { name, lines })
         .await?)
+}
+
+/// Starts relaying a tunnel's new log lines as `log-line` events (a
+/// `LogNotice`). Returns once the daemon has accepted the subscription, so the
+/// caller can then read the tail without missing a line; lines that arrive in
+/// both are the caller's to merge. If the stream breaks, a `log-end` event
+/// carries the tunnel's name and the caller falls back to reading the tail.
+#[tauri::command]
+pub async fn logs_follow<R: Runtime>(
+    app: AppHandle<R>,
+    bridge: tauri::State<'_, Bridge>,
+    name: String,
+) -> Res<u64> {
+    let mut c = bridge.client().await?;
+    let _: Value = c
+        .call(
+            method::SUBSCRIBE,
+            SubscribeParams {
+                topics: vec![format!("log:{name}")],
+            },
+        )
+        .await?;
+    let tunnel = name.clone();
+    let task = tauri::async_runtime::spawn(async move {
+        loop {
+            match c.next_notification().await {
+                Ok(n) if n.method == notice::LOG => {
+                    if let Ok(line) = serde_json::from_value::<LogNotice>(n.params) {
+                        let _ = app.emit("log-line", line);
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => {
+                    let _ = app.emit("log-end", tunnel);
+                    return;
+                }
+            }
+        }
+    });
+    let id = bridge
+        .next_stream
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let old = bridge
+        .streams
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(name, (id, task));
+    if let Some((_, old)) = old {
+        old.abort();
+    }
+    Ok(id)
+}
+
+/// Stops the stream `logs_follow` returned `id` for, unless a newer stream for
+/// the same tunnel has replaced it.
+#[tauri::command]
+pub fn logs_unfollow(bridge: tauri::State<'_, Bridge>, name: String, id: u64) {
+    let mut streams = bridge.streams.lock().unwrap_or_else(|e| e.into_inner());
+    if streams
+        .get(&name)
+        .is_some_and(|(current, _)| *current == id)
+        && let Some((_, task)) = streams.remove(&name)
+    {
+        task.abort();
+    }
 }
 
 #[tauri::command]

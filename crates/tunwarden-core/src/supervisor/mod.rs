@@ -27,7 +27,7 @@ use crate::paths::{Os, SystemEnv};
 use crate::probe::{Prober, Ready};
 use crate::process::{DEFAULT_STOP_GRACE, ProcessRecord, TunnelProcess};
 use crate::tools;
-use crate::types::{LaunchPlan, OutputPattern};
+use crate::types::{LaunchPlan, OutputPattern, Program};
 
 /// How often a running command is checked for exit.
 const EXIT_POLL: Duration = Duration::from_millis(100);
@@ -50,6 +50,18 @@ pub struct Spec {
     pub patterns: Vec<(OutputPattern, String)>,
     pub policy: Policy,
     pub stop_grace: Duration,
+    /// Run after the port check passes; it must exit 0 for the tunnel to be healthy.
+    pub health: Option<HealthSpec>,
+}
+
+/// A tunnel's health check, ready to run.
+#[derive(Clone, Debug)]
+pub struct HealthSpec {
+    pub program: Program,
+    pub args: Vec<String>,
+    /// The tunnel's environment, so the check sees the same profile variables.
+    pub env: Vec<(String, String)>,
+    pub timeout: Duration,
 }
 
 impl Spec {
@@ -74,14 +86,25 @@ impl Spec {
                 (p, hint)
             })
             .collect();
+        let plan = tunnel.launch_plan(profile, login);
+        let health = tunnel.health_check.as_ref().and_then(|h| {
+            let (program, args) = h.words.split_first()?;
+            Some(HealthSpec {
+                program: Program::Command(program.clone()),
+                args: args.to_vec(),
+                env: plan.env.clone(),
+                timeout: h.timeout,
+            })
+        });
         Spec {
             name: tunnel.name.clone(),
-            plan: tunnel.launch_plan(profile, login),
+            plan,
             tools: config.tools.clone(),
             listen,
             patterns,
             policy: Policy::for_tunnel(tunnel),
             stop_grace: DEFAULT_STOP_GRACE,
+            health,
         }
     }
 }
@@ -166,6 +189,7 @@ impl Supervisor {
             process: None,
             generation: 0,
             readers: Vec::new(),
+            health_task: None,
             timers: HashMap::new(),
             since: SystemTime::now(),
         };
@@ -226,6 +250,9 @@ struct Runtime {
     process: Option<TunnelProcess>,
     generation: u64,
     readers: Vec<JoinHandle<()>>,
+    /// A health check in flight. It runs apart from the loop, so a slow check
+    /// never delays a stop or restart; terminating the process aborts it.
+    health_task: Option<JoinHandle<()>>,
     timers: HashMap<Timer, Instant>,
     since: SystemTime,
 }
@@ -347,7 +374,7 @@ impl Runtime {
                 self.terminate().await;
                 Some(Event::Terminated)
             }
-            Action::Probe => Some(Event::Probe(self.probe().await)),
+            Action::Probe => self.probe(out_tx).await.map(Event::Probe),
             Action::SetTimer(timer, after) => {
                 self.timers.insert(timer, Instant::now() + after);
                 None
@@ -481,25 +508,46 @@ impl Runtime {
         for r in self.readers.drain(..) {
             r.abort();
         }
+        if let Some(task) = self.health_task.take() {
+            task.abort();
+        }
         // Output from the old process must not reach the next one.
         self.generation += 1;
     }
 
-    async fn probe(&self) -> ProbeResult {
+    /// Checks readiness. The port check answers at once. When it passes and the
+    /// tunnel has a health check, the check runs in its own task and reports
+    /// through `out_tx`, so this returns `None` for now.
+    async fn probe(&mut self, out_tx: &mpsc::UnboundedSender<Tagged>) -> Option<ProbeResult> {
         let Some(process) = &self.process else {
-            return ProbeResult::Waiting;
+            return Some(ProbeResult::Waiting);
         };
         let pid = process.record().pid;
         match self.prober.snapshot().await {
             Ok(snapshot) => match snapshot.ready(pid, &self.spec.listen) {
-                Ready::Yes => ProbeResult::Ready,
-                Ready::Waiting(_) => ProbeResult::Waiting,
-                Ready::HeldByOther(addr, h) => ProbeResult::HeldByOther(format!(
+                Ready::Yes => {
+                    let Some(health) = self.spec.health.clone() else {
+                        return Some(ProbeResult::Ready);
+                    };
+                    let tools = self.spec.tools.clone();
+                    let tx = out_tx.clone();
+                    let generation = self.generation;
+                    if let Some(old) = self.health_task.take() {
+                        old.abort();
+                    }
+                    self.health_task = Some(tokio::spawn(async move {
+                        let event = Event::Probe(check_health(&health, &tools).await);
+                        let _ = tx.send(Tagged { generation, event });
+                    }));
+                    None
+                }
+                Ready::Waiting(_) => Some(ProbeResult::Waiting),
+                Ready::HeldByOther(addr, h) => Some(ProbeResult::HeldByOther(format!(
                     "local address {addr} is held by {} (PID {}), not by the tunnel; stop it or change local_port for {}",
                     h.name, h.pid, self.spec.name
-                )),
+                ))),
             },
-            Err(e) => ProbeResult::Error(e.to_string()),
+            Err(e) => Some(ProbeResult::Error(e.to_string())),
         }
     }
 
@@ -574,3 +622,42 @@ fn describe(status: ExitStatus) -> String {
 
 #[cfg(test)]
 mod machine_tests;
+
+/// Resolves and runs a tunnel's health check; `Ready` if it exits 0.
+async fn check_health(h: &HealthSpec, tools: &ToolPaths) -> ProbeResult {
+    let program = match tools::resolve(&h.program, tools, &SystemEnv, Os::current()) {
+        Ok(resolved) => resolved.path,
+        Err(e) => return ProbeResult::Error(format!("health check: {e}")),
+    };
+    match run_health_check(&program, &h.args, &h.env, h.timeout).await {
+        Ok(()) => ProbeResult::Ready,
+        Err(why) => ProbeResult::Error(format!("health check failed: {why}")),
+    }
+}
+
+/// Runs a health check command: no shell, no input, output dropped. `Ok` for
+/// exit status 0; otherwise why it failed.
+async fn run_health_check(
+    program: &std::path::Path,
+    args: &[String],
+    env: &[(String, String)],
+    timeout: Duration,
+) -> Result<(), String> {
+    let mut command = tokio::process::Command::new(program);
+    command
+        .args(args)
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let mut child = command.spawn().map_err(|e| format!("cannot run it: {e}"))?;
+    match tokio::time::timeout(timeout, child.wait()).await {
+        Ok(Ok(status)) if status.success() => Ok(()),
+        Ok(Ok(status)) => Err(format!("it exited with {status}")),
+        Ok(Err(e)) => Err(format!("cannot wait for it: {e}")),
+        Err(_) => Err(format!("it did not finish within {}s", timeout.as_secs())),
+    }
+}

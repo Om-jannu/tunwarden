@@ -94,6 +94,7 @@ impl Setup {
             handle_signals: false,
             // The scheduled login check never runs during the test.
             auth_interval: Some(Duration::from_secs(3600)),
+            require_token: None,
             system_events: Some(events),
         }))
     }

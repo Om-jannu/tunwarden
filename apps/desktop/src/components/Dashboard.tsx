@@ -1,23 +1,36 @@
 import { useEffect, useState } from "react";
 import { wardenLantern } from "@/art/pixels";
 import { LAMP, Pixels } from "@/components/Pixels";
-import { CopyIcon, FileCodeIcon, LogInIcon, PlayIcon, PlusIcon, RotateCwIcon, SearchIcon, SquareIcon, TerminalIcon, UploadIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, PinIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, FileCodeIcon, LogInIcon, PlayIcon, PlusIcon, RotateCwIcon, SearchIcon, SquareIcon, TerminalIcon, UploadIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { api, selector } from "@/api";
-import { byProfile, detail, isActive, uptime } from "@/logic";
+import { arrange, detail, isActive, listOrder, moveBefore, moveInOrder, sectionSummary, sections, uptime, type GroupMode, type Section, type SortMode } from "@/logic";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { State, TunnelView } from "@/protocol";
 import { one, useStore } from "@/store";
 import { PageHeader } from "./Shell";
 import { StateStrip } from "./StateStrip";
 import { TunnelPane } from "./TunnelSheet";
+
+/** The tunnel being dragged, shared by rows and group headers. */
+let dragging: string | null = null;
+
+const SORTS: { label: string; value: SortMode }[] = [
+  { label: "Config order", value: "config" },
+  { label: "Recently started", value: "recent" },
+  { label: "Problems first", value: "status" },
+  { label: "Name", value: "name" },
+  { label: "Manual", value: "manual" },
+];
 
 const STATE_TEXT: Record<State, string> = {
   running: "text-running",
@@ -62,9 +75,9 @@ export function Address({ value }: { value: string }) {
 }
 
 function Toolbar({ filter, setFilter }: { filter: string; setFilter: (s: string) => void }) {
-  const tunnels = useStore((s) => s.tunnels);
-  const groups = [...new Set((tunnels ?? []).flatMap((t) => t.groups))].sort();
-  const act = useStore((s) => s.act);
+  const groupBy = useStore((s) => s.prefs.groupBy);
+  const sort = useStore((s) => s.prefs.sort);
+  const setPrefs = useStore((s) => s.setPrefs);
   const edit = useStore((s) => s.edit);
   return (
     <PageHeader title="Tunnels">
@@ -72,12 +85,31 @@ function Toolbar({ filter, setFilter }: { filter: string; setFilter: (s: string)
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter" aria-label="Filter tunnels" className="h-7 w-44 pl-7" />
       </span>
-      {groups.map((g) => (
-        <Button key={g} variant="outline" size="sm" onClick={() => void act("start", selector({ group: g }))}>
-          <PlayIcon data-icon="inline-start" />
-          Start {g}
-        </Button>
-      ))}
+      <ToggleGroup
+        value={[groupBy]}
+        onValueChange={(v) => v[0] && setPrefs({ groupBy: v[0] as GroupMode })}
+        variant="outline"
+        size="sm"
+        aria-label="Group tunnels by"
+      >
+        <ToggleGroupItem value="profile">Profile</ToggleGroupItem>
+        <ToggleGroupItem value="group">Group</ToggleGroupItem>
+        <ToggleGroupItem value="none">Flat</ToggleGroupItem>
+      </ToggleGroup>
+      <Select items={SORTS} value={sort} onValueChange={(v) => v && setPrefs({ sort: v as SortMode })}>
+        <SelectTrigger size="sm" className="w-40" aria-label="Sort tunnels">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {SORTS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
       <Button variant="ghost" size="sm" onClick={() => useStore.setState({ phase: "first-run" })}>
         <UploadIcon data-icon="inline-start" />
         Import
@@ -170,11 +202,19 @@ export function Banners({ logins = true }: { logins?: boolean }) {
   );
 }
 
-function Row({ t, now, compact }: { t: TunnelView; now: number; compact: boolean }) {
+type RowDrag = { reorder: ((dragged: string) => void) | null };
+
+function Row({ t, now, compact, move, drag }: { t: TunnelView; now: number; compact: boolean; move?: { up: (() => void) | null; down: (() => void) | null }; drag?: RowDrag }) {
+  const [over, setOver] = useState(false);
   const act = useStore((s) => s.act);
   const busy = useStore((s) => s.busy[t.name] ?? false);
   const setOpen = useStore((s) => s.setOpen);
   const selected = useStore((s) => s.open === t.name);
+  const pinned = useStore((s) => s.prefs.pinned.includes(t.name));
+  const togglePin = () => {
+    const { prefs, setPrefs } = useStore.getState();
+    setPrefs({ pinned: prefs.pinned.includes(t.name) ? prefs.pinned.filter((n) => n !== t.name) : [...prefs.pinned, t.name] });
+  };
   const active = isActive(t);
   const text = detail(t);
   return (
@@ -182,7 +222,39 @@ function Row({ t, now, compact }: { t: TunnelView; now: number; compact: boolean
       onClick={() => setOpen(selected ? null : t.name)}
       aria-selected={selected}
       data-state={selected ? "selected" : undefined}
-      className="cursor-default transition-colors duration-150 data-[state=selected]:bg-accent"
+      draggable={drag ? true : undefined}
+      onDragStart={
+        drag
+          ? (e) => {
+              dragging = t.name;
+              e.dataTransfer.setData("text/plain", t.name);
+              e.dataTransfer.effectAllowed = "move";
+            }
+          : undefined
+      }
+      onDragEnd={drag ? () => ((dragging = null), setOver(false)) : undefined}
+      onDragOver={
+        drag?.reorder
+          ? (e) => {
+              if (dragging && dragging !== t.name) {
+                e.preventDefault();
+                setOver(true);
+              }
+            }
+          : undefined
+      }
+      onDragLeave={drag?.reorder ? () => setOver(false) : undefined}
+      onDrop={
+        drag?.reorder
+          ? (e) => {
+              e.preventDefault();
+              setOver(false);
+              if (dragging) drag.reorder?.(dragging);
+              dragging = null;
+            }
+          : undefined
+      }
+      className={cn("group/row cursor-default transition-colors duration-150 data-[state=selected]:bg-accent", over && "shadow-[inset_0_2px_0_0_var(--color-primary)]")}
     >
       <TableCell className="pl-5 font-medium">
         <button
@@ -222,6 +294,27 @@ function Row({ t, now, compact }: { t: TunnelView; now: number; compact: boolean
       )}
       <TableCell className="pr-5" onClick={(e) => e.stopPropagation()}>
         <span className="flex justify-end gap-1">
+          {move && (
+            <>
+              <Button variant="ghost" size="icon" aria-label={`Move ${t.name} up`} title="Move up" disabled={!move.up} onClick={move.up ?? undefined}>
+                <ArrowUpIcon />
+              </Button>
+              <Button variant="ghost" size="icon" aria-label={`Move ${t.name} down`} title="Move down" disabled={!move.down} onClick={move.down ?? undefined}>
+                <ArrowDownIcon />
+              </Button>
+            </>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={pinned ? `Unpin ${t.name}` : `Pin ${t.name}`}
+            aria-pressed={pinned}
+            title={pinned ? "Unpin" : "Pin to top"}
+            className={cn(pinned ? "text-primary" : "text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100")}
+            onClick={togglePin}
+          >
+            <PinIcon className={cn(pinned && "fill-current")} />
+          </Button>
           {busy ? (
             <Button variant="ghost" size="icon" disabled aria-label="Working">
               <Spinner />
@@ -252,6 +345,88 @@ function Row({ t, now, compact }: { t: TunnelView; now: number; compact: boolean
   );
 }
 
+function GroupHeader({ g, cols, collapsed, onToggle }: { g: Section; cols: number; collapsed: boolean; onToggle: () => void }) {
+  const act = useStore((s) => s.act);
+  const label = g.label ?? (g.mode === "profile" ? "No profile" : "Ungrouped");
+  const sel = g.label === null ? null : g.mode === "profile" ? selector({ profile: g.label }) : selector({ group: g.label });
+  const all = useStore((s) => s.tunnels);
+  // Stop everything running outside this block, then start the block. Membership
+  // comes from the full list, so a filter in the search box cannot hide members.
+  const only = async () => {
+    const inBlock = (t: TunnelView) => (g.mode === "profile" ? t.profile === g.label : t.groups.includes(g.label ?? ""));
+    const others = (all ?? []).filter((t) => isActive(t) && !inBlock(t)).map((t) => t.name);
+    if (others.length) await act("stop", selector({ names: others }));
+    if (sel) await act("start", sel);
+  };
+  const Chevron = collapsed ? ChevronRightIcon : ChevronDownIcon;
+  const addToGroup = useStore((s) => s.addToGroup);
+  const [over, setOver] = useState(false);
+  // In group mode a tunnel dropped on a header joins that group.
+  const target = g.mode === "group" ? g.label : null;
+  return (
+    <TableRow
+      className={cn("hover:bg-transparent", over && "bg-accent")}
+      onDragOver={
+        target
+          ? (e) => {
+              if (dragging) {
+                e.preventDefault();
+                setOver(true);
+              }
+            }
+          : undefined
+      }
+      onDragLeave={target ? () => setOver(false) : undefined}
+      onDrop={
+        target
+          ? (e) => {
+              e.preventDefault();
+              setOver(false);
+              if (dragging) void addToGroup(dragging, target);
+              dragging = null;
+            }
+          : undefined
+      }
+    >
+      <TableCell colSpan={cols} className="pt-4 pb-1 pl-5">
+        <span className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            aria-label={`${collapsed ? "Expand" : "Collapse"} ${label}`}
+            onClick={onToggle}
+            className="flex items-center gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Chevron className="size-3.5 text-muted-foreground" />
+            <span className="text-[12px] font-semibold tracking-[0.02em] text-muted-foreground uppercase">{label}</span>
+          </button>
+          {g.production && (
+            <Badge variant="outline" className="border-production text-production">
+              production
+            </Badge>
+          )}
+          <span className="text-[12px] text-muted-foreground tabular-nums">{sectionSummary(g.tunnels)}</span>
+        </span>
+      </TableCell>
+      <TableCell className="pt-4 pr-5 pb-1">
+        {sel && (
+          <span className="flex justify-end gap-1">
+            <Button variant="ghost" size="xs" onClick={() => void act("start", sel)}>
+              Start all
+            </Button>
+            <Button variant="ghost" size="xs" onClick={() => void act("stop", sel)}>
+              Stop all
+            </Button>
+            <Button variant="ghost" size="xs" title="Stop everything else, then start these" onClick={() => void only()}>
+              Only these
+            </Button>
+          </span>
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function useNow(ms: number) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -263,10 +438,20 @@ function useNow(ms: number) {
 
 export function TunnelsView() {
   const tunnels = useStore((s) => s.tunnels);
-  const act = useStore((s) => s.act);
   const [filter, setFilter] = useState("");
   const now = useNow(1000);
-  const groups = byProfile(tunnels ?? [], filter);
+  const groupBy = useStore((s) => s.prefs.groupBy);
+  const collapsed = useStore((s) => s.prefs.collapsed);
+  const setPrefs = useStore((s) => s.setPrefs);
+  const sort = useStore((s) => s.prefs.sort);
+  const pinned = useStore((s) => s.prefs.pinned);
+  const lastStarted = useStore((s) => s.prefs.lastStarted);
+  const order = useStore((s) => s.prefs.order);
+  const groups = arrange(sections(tunnels ?? [], groupBy, filter), sort, pinned, lastStarted, order);
+  const allNames = (tunnels ?? []).map((t) => t.name);
+  const moveIn = (section: string[], name: string, dir: -1 | 1) => () =>
+    setPrefs({ order: moveInOrder(order, allNames, section, name, dir) });
+  const toggle = (key: string) => setPrefs({ collapsed: collapsed.includes(key) ? collapsed.filter((k) => k !== key) : [...collapsed, key] });
   const open = useStore((s) => s.open);
   // j / k move through the list (opening each tunnel beside it), space starts
   // or stops the selected one. Not while typing or with a dialog open.
@@ -276,12 +461,12 @@ export function TunnelsView() {
       const el = e.target;
       if (el instanceof Element && el.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=alertdialog]")) return;
       if (document.querySelector("[role=dialog], [role=alertdialog]")) return;
-      const order = groups.flatMap((g) => g.tunnels);
-      if (!order.length) return;
+      const list = listOrder(groups.filter((g) => !collapsed.includes(g.key)));
+      if (!list.length) return;
       const s = useStore.getState();
-      const i = order.findIndex((t) => t.name === s.open);
-      const next = e.key === "j" || e.key === "ArrowDown" ? order[Math.min(i + 1, order.length - 1)] : e.key === "k" || e.key === "ArrowUp" ? order[Math.max(i - 1, 0)] : undefined;
-      const selected = order[i];
+      const i = list.findIndex((t) => t.name === s.open);
+      const next = e.key === "j" || e.key === "ArrowDown" ? list[Math.min(i + 1, list.length - 1)] : e.key === "k" || e.key === "ArrowUp" ? list[Math.max(i - 1, 0)] : undefined;
+      const selected = list[i];
       if (next) {
         e.preventDefault();
         s.setOpen(next.name);
@@ -292,7 +477,7 @@ export function TunnelsView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [groups]);
+  }, [groups, collapsed]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Toolbar filter={filter} setFilter={setFilter} />
@@ -341,34 +526,15 @@ export function TunnelsView() {
               </TableRow>
             </TableHeader>
             {groups.map((g) => (
-              <TableBody key={g.profile ?? "none"}>
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={open ? 4 : 7} className="pt-4 pb-1 pl-5">
-                    <span className="flex items-center gap-2">
-                      <span className="text-[12px] font-semibold tracking-[0.02em] text-muted-foreground uppercase">{g.profile ?? "No profile"}</span>
-                      {g.production && (
-                        <Badge variant="outline" className="border-production text-production">
-                          production
-                        </Badge>
-                      )}
-                    </span>
-                  </TableCell>
-                  <TableCell className="pt-4 pr-5 pb-1">
-                    {g.profile && (
-                      <span className="flex justify-end gap-1">
-                        <Button variant="ghost" size="xs" onClick={() => void act("start", selector({ profile: g.profile }))}>
-                          Start all
-                        </Button>
-                        <Button variant="ghost" size="xs" onClick={() => void act("stop", selector({ profile: g.profile }))}>
-                          Stop all
-                        </Button>
-                      </span>
-                    )}
-                  </TableCell>
-                </TableRow>
-                {g.tunnels.map((t) => (
-                  <Row key={t.name} t={t} now={now} compact={open !== null} />
-                ))}
+              <TableBody key={g.key}>
+                {g.mode !== "none" && <GroupHeader g={g} cols={open ? 4 : 7} collapsed={collapsed.includes(g.key)} onToggle={() => toggle(g.key)} />}
+                {!collapsed.includes(g.key) && g.tunnels.map((t, i) => {
+                    const names = g.tunnels.map((x) => x.name);
+                    const move = sort === "manual" ? { up: i > 0 ? moveIn(names, t.name, -1) : null, down: i < names.length - 1 ? moveIn(names, t.name, 1) : null } : undefined;
+                    const reorder = sort === "manual" ? (dragged: string) => setPrefs({ order: moveBefore(order, allNames, names, dragged, t.name) }) : null;
+                    const drag = reorder || groupBy === "group" ? { reorder } : undefined;
+                    return <Row key={t.name} t={t} now={now} compact={open !== null} move={move} drag={drag} />;
+                  })}
               </TableBody>
             ))}
           </Table>

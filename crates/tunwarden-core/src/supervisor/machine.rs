@@ -224,6 +224,8 @@ pub struct Machine {
     /// What the user asked for; used to restore tunnels (FR-15).
     pub desired_running: bool,
     failed_checks: u32,
+    /// Why the last readiness check failed while starting, for the message if the grace period ends.
+    start_check_error: Option<String>,
     process: Proc,
     after: Option<After>,
 }
@@ -239,6 +241,7 @@ impl Machine {
             restarts: 0,
             desired_running: false,
             failed_checks: 0,
+            start_check_error: None,
             process: Proc::None,
             after: None,
         }
@@ -335,6 +338,7 @@ impl Machine {
             return;
         }
         self.process = Proc::Alive;
+        self.start_check_error = None;
         if self.after.is_some() {
             // A stop or restart arrived while spawning.
             self.process = Proc::Terminating;
@@ -411,6 +415,7 @@ impl Machine {
                 acts.push(Action::SetTimer(Timer::Probe, self.policy.starting_probe));
             }
             (State::Starting, ProbeResult::Error(message)) => {
+                self.start_check_error = Some(message.clone());
                 self.last_error = Some(message);
                 acts.push(Action::SetTimer(Timer::Probe, self.policy.starting_probe));
             }
@@ -489,9 +494,13 @@ impl Machine {
             Timer::StartupGrace => {
                 if alive && self.state == State::Starting {
                     let secs = self.policy.startup_grace.as_secs();
-                    self.last_error = Some(format!("not ready within {secs} seconds"));
+                    let why = match self.start_check_error.take() {
+                        Some(check) => format!("not ready within {secs} seconds: {check}"),
+                        None => format!("not ready within {secs} seconds"),
+                    };
+                    self.last_error = Some(why.clone());
                     self.state = State::Reconnecting;
-                    acts.push(Action::Log(format!("not ready within {secs} seconds")));
+                    acts.push(Action::Log(why));
                     self.terminate(After::Backoff, acts);
                 }
             }

@@ -8,6 +8,7 @@ import type {
   AuthResult,
   ConfigEditResult,
   Report,
+  LogNotice,
   LogsResult,
   Selector,
   StatusResult,
@@ -61,12 +62,19 @@ export type LoginLine = { login: string; line: string };
 export interface Api {
   configInfo(): Promise<ConfigInfo>;
   initExample(): Promise<string>;
-  openConfig(): Promise<void>;
+  /** Opens the config file; with a tunnel name, returns the line its entry starts on. */
+  openConfig(tunnel?: string): Promise<number | null>;
   importPreview(text: string): Promise<ImportPreview>;
   importApply(text: string, names: string[]): Promise<string[]>;
   status(): Promise<StatusResult>;
   act(action: Action, selector: Selector): Promise<ActionResult>;
   logsTail(name: string, lines: number): Promise<LogsResult>;
+  /** Starts streaming new log lines (see `onLogLine`); returns an id for `logsUnfollow`. */
+  logsFollow(name: string): Promise<number>;
+  logsUnfollow(name: string, id: number): Promise<void>;
+  onLogLine(f: (n: LogNotice) => void): Promise<() => void>;
+  /** The stream of a tunnel's log broke; read the tail instead. */
+  onLogEnd(f: (name: string) => void): Promise<() => void>;
   authStatus(): Promise<AuthResult>;
   authCheck(): Promise<AuthResult>;
   configEntries(): Promise<ConfigEntries>;
@@ -107,12 +115,16 @@ async function tauriApi(): Promise<Api> {
   return {
     configInfo: () => invoke("config_info"),
     initExample: () => invoke("init_example"),
-    openConfig: () => invoke("open_config"),
+    openConfig: (tunnel) => invoke("open_config", { tunnel: tunnel ?? null }),
     importPreview: (text) => invoke("import_preview", { text }),
     importApply: (text, names) => invoke("import_apply", { text, names }),
     status: () => invoke("status"),
     act: (action, sel) => invoke("act", { action, selector: sel }),
     logsTail: (name, lines) => invoke("logs_tail", { name, lines }),
+    logsFollow: (name) => invoke("logs_follow", { name }),
+    logsUnfollow: (name, id) => invoke("logs_unfollow", { name, id }),
+    onLogLine: (f) => listen<LogNotice>("log-line", (e) => f(e.payload)),
+    onLogEnd: (f) => listen<string>("log-end", (e) => f(e.payload)),
     authStatus: () => invoke("auth_status"),
     authCheck: () => invoke("auth_check"),
     configEntries: () => invoke("config_entries"),

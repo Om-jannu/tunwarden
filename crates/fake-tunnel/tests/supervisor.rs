@@ -479,3 +479,123 @@ async fn shutdown_stops_the_process() {
     assert!(!tunwarden_core::process::group_alive(&record));
     assert!(!connectable(port));
 }
+
+/// A tunnel that listens, with a health check command and optional extra fields.
+fn checked(port: u16, check_args: &str, extra: &str) -> String {
+    format!(
+        "{}health_check = ''''{FAKE}' {check_args}'''\n{extra}",
+        tunnel(
+            "db",
+            &format!("--listen 127.0.0.1:{port}"),
+            Some(port),
+            false
+        )
+    )
+}
+
+#[tokio::test]
+async fn a_failing_health_check_marks_the_tunnel_unhealthy_and_it_recovers() {
+    let _turn = PORTS.lock().await;
+    let port = free_port();
+    let dir = tempfile::tempdir().unwrap();
+    let flag = dir.path().join("ok");
+    std::fs::write(&flag, "").unwrap();
+    let c = load(&checked(
+        port,
+        &format!("--require-file '{}'", flag.display()),
+        "",
+    ));
+    let mut s = spec(&c, 0);
+    s.policy.failed_check_limit = 50;
+    let (sup, rec) = start(s);
+    sup.send(Event::Start);
+    state(&sup, State::Running).await;
+    // The port still listens, but the check now fails.
+    std::fs::remove_file(&flag).unwrap();
+    let unhealthy = state(&sup, State::Unhealthy).await;
+    assert!(
+        unhealthy
+            .last_error
+            .as_deref()
+            .unwrap_or("")
+            .starts_with("health check failed"),
+        "{:?}",
+        unhealthy.last_error
+    );
+    std::fs::write(&flag, "").unwrap();
+    state(&sup, State::Running).await;
+    assert_eq!(rec.count("started PID"), 1, "it never restarted");
+    sup.shutdown().await;
+}
+
+#[tokio::test]
+async fn repeated_health_check_failures_restart_the_tunnel() {
+    let _turn = PORTS.lock().await;
+    let port = free_port();
+    let dir = tempfile::tempdir().unwrap();
+    let flag = dir.path().join("ok");
+    std::fs::write(&flag, "").unwrap();
+    let c = load(&checked(
+        port,
+        &format!("--require-file '{}'", flag.display()),
+        "",
+    ));
+    let (sup, rec) = start(spec(&c, 0));
+    sup.send(Event::Start);
+    state(&sup, State::Running).await;
+    std::fs::remove_file(&flag).unwrap();
+    until(
+        "a restart after failed checks",
+        Duration::from_secs(10),
+        || rec.count("restarting after") >= 1,
+    )
+    .await;
+    sup.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_hung_health_check_times_out() {
+    let _turn = PORTS.lock().await;
+    let port = free_port();
+    let c = load(&checked(port, "--hang", "health_timeout_secs = 1\n"));
+    let mut s = spec(&c, 0);
+    s.policy.startup_grace = Duration::from_secs(3);
+    s.policy.max_retries = 0;
+    let (sup, _rec) = start(s);
+    sup.send(Event::Start);
+    // The port listens at once, but the check never passes.
+    let failed = state(&sup, State::Failed).await;
+    assert!(
+        failed.last_error.as_deref().unwrap_or("").contains(
+            "not ready within 3 seconds: health check failed: it did not finish within 1s"
+        ),
+        "{:?}",
+        failed.last_error
+    );
+    sup.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_stuck_health_check_does_not_delay_a_stop() {
+    let _turn = PORTS.lock().await;
+    let port = free_port();
+    // The check hangs and may take 30 seconds; stopping must not wait for it.
+    let c = load(&checked(port, "--hang", "health_timeout_secs = 30\n"));
+    let (sup, rec) = start(spec(&c, 0));
+    sup.send(Event::Start);
+    until("the check to start", Duration::from_secs(5), || {
+        connectable(port)
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let began = Instant::now();
+    sup.send(Event::Stop);
+    state(&sup, State::Stopped).await;
+    assert!(
+        began.elapsed() < Duration::from_secs(5),
+        "stop took {:?}",
+        began.elapsed()
+    );
+    assert_eq!(rec.count("started PID"), 1);
+    sup.shutdown().await;
+}

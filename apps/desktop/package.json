@@ -9,7 +9,8 @@
     "typecheck": "tsc -b",
     "test": "vitest --run --passWithNoTests",
     "tauri": "tauri",
-    "bundle": "tauri build --config src-tauri/tauri.bundle.conf.json"
+    "bundle": "tauri build --config src-tauri/tauri.bundle.conf.json",
+    "e2e": "wdio run e2e/wdio.conf.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -32,10 +33,15 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@wdio/cli": "^10.2.0",
+    "@wdio/local-runner": "^10.2.0",
+    "@wdio/mocha-framework": "^10.2.0",
+    "@wdio/spec-reporter": "^10.2.0",
     "jsdom": "^31.0.1",
     "tailwindcss": "4.3.5",
     "typescript": "^7.0.2",
     "vite": "8.4.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "webdriverio": "^10.2.0"
   }
 }

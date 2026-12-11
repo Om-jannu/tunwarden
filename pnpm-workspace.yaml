@@ -1,2 +1,9 @@
 packages:
   - "apps/*"
+# Dependency build scripts. The e2e tests drive the app with tauri-driver and
+# the system's WebDriver, so WebdriverIO must not download browser drivers when
+# it installs; esbuild's script is only an optimisation.
+allowBuilds:
+  edgedriver: false
+  esbuild: false
+  geckodriver: false

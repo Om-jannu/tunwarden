@@ -54,6 +54,8 @@ pub fn run() {
             bridge::list,
             bridge::act,
             bridge::logs_tail,
+            bridge::logs_follow,
+            bridge::logs_unfollow,
             bridge::auth_status,
             bridge::auth_check,
             bridge::restart_daemon,

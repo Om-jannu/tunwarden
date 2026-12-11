@@ -172,6 +172,10 @@ pub struct Hello {
     pub protocol: u32,
     pub client: String,
     pub version: String,
+    /// The secret from the daemon's token file, for daemons that require one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub token: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

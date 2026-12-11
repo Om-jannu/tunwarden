@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { wardenLantern, wardenRest } from "@/art/pixels";
 import { LAMP, Pixels } from "@/components/Pixels";
-import { LogInIcon, PencilIcon, PlusIcon, RefreshCwIcon, TerminalIcon, Trash2Icon } from "lucide-react";
+import { ClipboardCopyIcon, LogInIcon, PencilIcon, PlusIcon, RefreshCwIcon, TerminalIcon, Trash2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -27,7 +27,8 @@ import { api, asFailure, type AutostartInfo, type ConfigEntries } from "@/api";
 import type { TableName } from "@/forms";
 import type { Mark, Report } from "@/protocol";
 import { useStore } from "@/store";
-import { Banners, StateLabel } from "./Dashboard";
+import { Banners, StateLabel, copy } from "./Dashboard";
+import { reportText } from "@/logic";
 import { PageHeader } from "./Shell";
 
 const RESULT: Record<string, string> = {
@@ -50,8 +51,7 @@ function RemoveButton({ table, name }: { table: TableName; name: string }) {
   const [open, setOpen] = useState(false);
   const remove = async () => {
     try {
-      await (await api()).removeEntry(table, name);
-      toast.add({ title: `Removed ${name}`, timeout: 2000 });
+      await useStore.getState().removeWithUndo(table, name);
       void useStore.getState().loadLogins();
     } catch (e) {
       toast.add({ title: `Cannot remove ${name}`, description: asFailure(e).message });
@@ -390,6 +390,15 @@ export function DoctorView() {
         <Button variant="outline" size="sm" disabled={running} onClick={() => void run()}>
           {running ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
           Check again
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!report}
+          onClick={() => report && void copy(reportText(report.rows, useStore.getState().version), "the report")}
+        >
+          <ClipboardCopyIcon data-icon="inline-start" />
+          Copy report
         </Button>
       </PageHeader>
       <Banners logins={false} />

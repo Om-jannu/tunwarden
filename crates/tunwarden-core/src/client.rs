@@ -91,6 +91,7 @@ impl Client {
                     protocol: PROTOCOL,
                     client: client.to_owned(),
                     version: crate::VERSION.to_owned(),
+                    token: ipc::read_token(state_dir),
                 },
             )
             .await?;

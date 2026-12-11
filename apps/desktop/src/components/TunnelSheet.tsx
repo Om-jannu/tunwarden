@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CopyIcon, PencilIcon, PlayIcon, RotateCwIcon, SquareIcon, Trash2Icon, XIcon } from "lucide-react";
+import { CopyIcon, FileCodeIcon, PencilIcon, PlayIcon, RotateCwIcon, SquareIcon, Trash2Icon, XIcon } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { api } from "@/api";
-import { detail, isActive, uptime } from "@/logic";
+import { detail, isActive, mergeLog, uptime } from "@/logic";
 import { one, useStore } from "@/store";
 import { Address, StateLabel, copy } from "./Dashboard";
 import { StateStrip } from "./StateStrip";
@@ -35,15 +35,22 @@ export function parseLine(line: string): { time: string; source: string; text: s
   return { time, source, text: rest.join(" ") };
 }
 
-function Logs({ name }: { name: string }) {
+export function Logs({ name }: { name: string }) {
   const [lines, setLines] = useState<string[]>([]);
   const [follow, setFollow] = useState(true);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
+  // While following, new lines arrive over a stream from the daemon. If the
+  // stream cannot start or breaks, the tail is read once a second instead.
   useEffect(() => {
     let alive = true;
+    let poll: ReturnType<typeof setInterval> | null = null;
+    let flush: ReturnType<typeof setTimeout> | null = null;
+    let streamId: number | null = null;
+    const offs: (() => void)[] = [];
+    const incoming: string[] = [];
     const load = async () => {
       try {
         const r = await (await api()).logsTail(name, SHOWN);
@@ -55,12 +62,53 @@ function Logs({ name }: { name: string }) {
         if (alive) setError(String((e as { message?: string }).message ?? e));
       }
     };
-    void load();
-    if (!follow) return () => void (alive = false);
-    const id = setInterval(load, 1000);
+    const startPolling = () => {
+      poll ??= setInterval(load, 1000);
+    };
+    // Lines are applied in batches, so a burst costs one render and one merge.
+    const apply = () => {
+      flush = null;
+      const batch = incoming.splice(0);
+      if (alive && batch.length) setLines((prev) => mergeLog(prev, batch, SHOWN));
+    };
+    const start = async () => {
+      const a = await api();
+      try {
+        offs.push(
+          await a.onLogLine((n) => {
+            if (!alive || n.tunnel !== name) return;
+            incoming.push(n.line);
+            if (ready) flush ??= setTimeout(apply, 100);
+          }),
+          await a.onLogEnd((n) => {
+            if (alive && n === name) startPolling();
+          }),
+        );
+        streamId = await a.logsFollow(name);
+        // The tail is read after subscribing, so no line falls between them.
+        const r = await a.logsTail(name, SHOWN);
+        if (!alive) return;
+        setError(null);
+        setLines(mergeLog(r.lines, incoming.splice(0), SHOWN));
+        ready = true;
+        if (incoming.length) apply();
+      } catch {
+        if (alive) {
+          void load();
+          startPolling();
+        }
+      }
+    };
+    let ready = false;
+    if (follow) void start();
+    else void load();
     return () => {
       alive = false;
-      clearInterval(id);
+      if (poll) clearInterval(poll);
+      if (flush) clearTimeout(flush);
+      for (const off of offs) off();
+      const id = streamId;
+      if (id !== null) void api().then((a) => a.logsUnfollow(name, id));
     };
   }, [name, follow]);
 
@@ -112,9 +160,8 @@ function RemoveTunnel({ name, running }: { name: string; running: boolean }) {
   const [open, setOpen] = useState(false);
   const remove = async () => {
     try {
-      await (await api()).removeEntry("tunnels", name);
+      await useStore.getState().removeWithUndo("tunnels", name);
       useStore.getState().setOpen(null);
-      toast.add({ title: `Removed ${name}`, timeout: 2000 });
     } catch (e) {
       toast.add({ title: `Cannot remove ${name}`, description: String((e as { message?: string }).message ?? e) });
     }
@@ -207,6 +254,18 @@ export function TunnelPane() {
         <Button size="sm" variant="outline" onClick={() => useStore.getState().edit({ table: "tunnels", name: t.name })}>
           <PencilIcon data-icon="inline-start" />
           Edit
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            void api()
+              .then((a) => a.openConfig(t.name))
+              .then((line) => line && toast.add({ title: `${t.name} starts on line ${line}`, timeout: 4000 }))
+          }
+        >
+          <FileCodeIcon data-icon="inline-start" />
+          In file
         </Button>
         <RemoveTunnel name={t.name} running={isActive(t)} />
       </div>

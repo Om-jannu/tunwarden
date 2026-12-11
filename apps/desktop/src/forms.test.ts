@@ -53,3 +53,20 @@ describe("profile and login forms", () => {
     expect(out.env).toEqual({ CLOUDSDK_CORE_ACCOUNT: "me@example.com" });
   });
 });
+describe("health check field", () => {
+  it("is saved with its timeout, and removed with it", () => {
+    const f = { ...tunnelForm(null), name: "db", command: "tool", health_check: " pg_isready -p 5433 ", health_timeout: "8" };
+    f.forwards = [{ local_port: "5433", remote_host: "", remote_port: "", rest: {} }];
+    const out = tunnelFields(f, null);
+    expect(out).toMatchObject({ health_check: "pg_isready -p 5433", health_timeout_secs: 8 });
+    const back = tunnelForm(out);
+    expect([back.health_check, back.health_timeout]).toEqual(["pg_isready -p 5433", "8"]);
+    const cleared = tunnelFields({ ...back, health_check: "" }, out);
+    expect(cleared).not.toHaveProperty("health_check");
+    expect(cleared).not.toHaveProperty("health_timeout_secs");
+  });
+  it("rejects a timeout outside 1 to 30", () => {
+    const f = { ...tunnelForm(null), name: "db", command: "tool", health_check: "x", health_timeout: "99" };
+    expect(() => tunnelFields(f, null)).toThrow("1 to 30");
+  });
+});

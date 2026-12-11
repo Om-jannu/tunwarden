@@ -446,3 +446,149 @@ fn missing_names_without_a_terminal_list_the_choices() {
         "no colour codes in pipes"
     );
 }
+
+#[test]
+fn groups_are_listed_and_changed_from_the_command_line() {
+    let env = Env::new();
+    let out = env.run(&["groups"]).ok().out();
+    assert_eq!(row(&out, "daily")[..2], ["daily", "db"]);
+    let json = env.run(&["groups", "--json"]).ok().json();
+    assert_eq!(json["groups"][0]["name"], "daily");
+
+    // Adding keeps the old group and writes the config through the daemon.
+    let r = env.run(&["group", "add", "work", "db", "api"]);
+    r.ok();
+    assert!(r.out().contains("db added to work"), "{}", r.out());
+    let after = env.run(&["list", "--json"]).ok().json();
+    assert_eq!(
+        after["tunnels"][0]["groups"],
+        serde_json::json!(["daily", "work"])
+    );
+    assert_eq!(after["tunnels"][1]["groups"], serde_json::json!(["work"]));
+
+    // Repeating is a no-op that says so.
+    let r = env.run(&["group", "add", "work", "db"]);
+    r.ok();
+    assert!(r.out().contains("db is already in work"), "{}", r.out());
+
+    // Removing the last group drops the key.
+    env.run(&["group", "remove", "work", "db", "api"]).ok();
+    let after = env.run(&["list", "--json"]).ok().json();
+    assert_eq!(after["tunnels"][0]["groups"], serde_json::json!(["daily"]));
+    assert_eq!(after["tunnels"][1]["groups"], serde_json::json!([]));
+
+    let r = env.run(&["group", "add", "work", "nope"]);
+    r.fails();
+    assert!(r.err().contains("no tunnel named \"nope\""), "{}", r.err());
+}
+
+#[test]
+fn validate_reports_a_good_and_a_bad_config() {
+    let env = Env::new();
+    let r = env.run(&["validate"]);
+    r.ok();
+    assert!(
+        r.out()
+            .contains("is valid: 2 tunnels, 1 profiles, 0 logins"),
+        "{}",
+        r.out()
+    );
+    std::fs::write(
+        env.config(),
+        "version = 1\n[[tunnels]]\nname = \"x\"\nbogus = 1\n",
+    )
+    .unwrap();
+    env.run(&["validate"]).fails();
+}
+
+#[test]
+fn logs_can_be_filtered_by_text_and_time() {
+    let env = Env::new();
+    env.run(&["start", "db"]).ok();
+    // The tunnel prints "ready" once it is up.
+    let all = env.run(&["logs", "db"]).ok().out();
+    assert!(all.contains("ready"), "{all}");
+    let hit = env.run(&["logs", "db", "--grep", "READY"]).ok().out();
+    assert!(
+        !hit.is_empty() && hit.lines().all(|l| l.to_lowercase().contains("ready")),
+        "{hit}"
+    );
+    let miss = env
+        .run(&["logs", "db", "--grep", "no-such-text"])
+        .ok()
+        .out();
+    assert!(miss.trim().is_empty(), "{miss}");
+    let recent = env.run(&["logs", "db", "--since", "1h"]).ok().out();
+    assert!(recent.contains("ready"), "{recent}");
+    let bad = env.run(&["logs", "db", "--since", "soon"]);
+    bad.fails();
+    assert!(bad.err().contains("not a time"), "{}", bad.err());
+}
+
+#[test]
+fn doctor_can_write_a_bundle() {
+    let env = Env::new();
+    let file = env.dir.path().join("bundle.txt");
+    env.command(&["doctor", "--bundle", file.to_str().unwrap()])
+        .output()
+        .unwrap();
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("== doctor =="), "{text}");
+    assert!(text.contains("== log: db"), "{text}");
+}
+
+#[test]
+fn config_path_can_point_at_a_tunnel_and_list_can_be_sorted() {
+    let env = Env::new();
+    let at = env.run(&["config-path", "api"]).ok().out();
+    let line: usize = at.trim().rsplit(':').next().unwrap().parse().unwrap();
+    let text = std::fs::read_to_string(env.config()).unwrap();
+    assert_eq!(text.lines().nth(line - 1), Some("[[tunnels]]"));
+    assert!(
+        text.lines().nth(line).unwrap().contains("\"api\""),
+        "{text}"
+    );
+    env.run(&["config-path", "nope"]).fails();
+
+    let by_name = env.run(&["list", "--sort", "name", "--json"]).ok().json();
+    assert_eq!(by_name["tunnels"][0]["name"], "api");
+    // With no daemon there is no history: config order, and a note.
+    let r = env.run(&["list", "--sort", "recent", "--json"]);
+    r.ok();
+    assert_eq!(r.json()["tunnels"][0]["name"], "db");
+    assert!(r.err().contains("daemon is not running"), "{}", r.err());
+    // After db starts, it is the most recently started.
+    env.run(&["start", "db"]).ok();
+    env.run(&["start", "api", "--yes"]).ok();
+    let r = env.run(&["list", "--sort", "recent", "--json"]).ok().json();
+    assert_eq!(r["tunnels"][0]["name"], "api");
+}
+
+#[test]
+fn switch_stops_the_others_and_starts_the_group() {
+    let env = Env::new();
+    // api is in no group; db is in "daily".
+    env.run(&["start", "api", "--yes"]).ok();
+    let r = env.run(&["switch", "daily"]);
+    r.ok();
+    assert!(r.out().contains("stopping api"), "{}", r.out());
+    let status = env.run(&["status", "--json"]).ok().json();
+    let state = |n: &str| {
+        status["tunnels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == n)
+            .unwrap()["state"]
+            .clone()
+    };
+    assert_eq!(state("db"), "running");
+    assert_eq!(state("api"), "stopped");
+    let r = env.run(&["switch", "nope"]);
+    r.fails();
+    assert!(
+        r.err().contains("no group named \"nope\"") && r.err().contains("groups: daily"),
+        "{}",
+        r.err()
+    );
+}

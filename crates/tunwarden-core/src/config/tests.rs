@@ -374,3 +374,56 @@ fn load_reads_a_file() {
     std::fs::write(&file, "version = 1\n").unwrap();
     assert_eq!(load(&file).unwrap().tunnels.len(), 0);
 }
+
+const CHECKED: &str = "version = 1\n[[tunnels]]\nname = \"db\"\ncommand = \"tool\"\nforwards = [{ local_port = 5433 }]\n";
+
+#[test]
+fn health_check_is_parsed_with_a_default_and_a_custom_timeout() {
+    let c = ok(&format!("{CHECKED}health_check = \"pg_isready -p 5433\"\n"));
+    let h = c.tunnels[0].health_check.as_ref().unwrap();
+    assert_eq!(h.words, ["pg_isready", "-p", "5433"]);
+    assert_eq!(h.timeout, Duration::from_secs(5));
+    let c = ok(&format!(
+        "{CHECKED}health_check = \"check\"\nhealth_timeout_secs = 12\n"
+    ));
+    assert_eq!(
+        c.tunnels[0].health_check.as_ref().unwrap().timeout,
+        Duration::from_secs(12)
+    );
+    assert!(ok(CHECKED).tunnels[0].health_check.is_none());
+}
+
+#[test]
+fn health_check_mistakes_point_at_the_field() {
+    assert!(one_error(&format!("{CHECKED}health_check = \"a | b\"\n")).contains("health_check"));
+    assert!(
+        one_error(&format!("{CHECKED}health_check = \"  \"\n")).contains("health_check: is empty")
+    );
+    assert!(
+        one_error(&format!(
+            "{CHECKED}health_check = \"x\"\nhealth_timeout_secs = 99\n"
+        ))
+        .contains("health_timeout_secs")
+    );
+    assert!(
+        one_error(&format!("{CHECKED}health_timeout_secs = 3\n"))
+            .contains("has no effect without `health_check`")
+    );
+    // A tunnel judged by "process alive" never runs port probes.
+    let e = one_error(
+        "version = 1\n[[tunnels]]\nname = \"t\"\ncommand = \"tool\"\nhealth_check = \"x\"\n",
+    );
+    assert!(
+        e.contains("health_check") && e.contains("local port"),
+        "{e}"
+    );
+}
+
+#[test]
+fn a_tunnel_is_found_by_name_in_the_text() {
+    let src = "version = 1\n\n# first\n[[tunnels]]\nname = \"a\"\ncommand = \"x\"\n\n[[tunnels]]\nname = \"b\"\ncommand = \"y\"\n";
+    assert_eq!(tunnel_position(src, "a").map(|p| p.line), Some(4));
+    assert_eq!(tunnel_position(src, "b").map(|p| p.line), Some(8));
+    assert_eq!(tunnel_position(src, "nope"), None);
+    assert_eq!(tunnel_position("not toml [", "a"), None);
+}

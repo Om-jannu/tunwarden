@@ -6,7 +6,7 @@ import { ConfirmProduction, QuitDialog } from "@/components/Dialogs";
 import { EntryDialog } from "@/components/EntryDialog";
 import { FirstRun } from "@/components/FirstRun";
 import { CommandPalette } from "@/components/CommandPalette";
-import { Sidebar } from "@/components/Shell";
+import { Sidebar, StateAnnouncer } from "@/components/Shell";
 import { ActivityView, DoctorView, LoginRunDialog, LoginsView, SettingsView } from "@/components/Views";
 import { useStore } from "@/store";
 
@@ -14,6 +14,7 @@ function Main() {
   const view = useStore((s) => s.view);
   return (
     <div className="flex h-dvh overflow-hidden">
+      <StateAnnouncer />
       <Sidebar />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         {view === "tunnels" ? (

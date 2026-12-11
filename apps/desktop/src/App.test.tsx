@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setApi } from "./api";
 import { mockApi } from "./mock";
 import { App } from "./App";
 import { TrayPopover } from "./components/TrayPopover";
 import { useStore } from "./store";
+import { toast } from "@/components/ui/toast";
 
 afterEach(cleanup);
 
@@ -71,7 +72,7 @@ describe("dashboard against the mock daemon", () => {
     expect(screen.getAllByRole("option")[0]?.textContent).toContain("Restart staging-db");
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     await waitFor(() => expect(calls).toEqual(["restart staging-db"]));
-    await waitFor(() => expect(screen.queryByRole("combobox")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Search commands" })).toBeNull());
     await act(async () => fireEvent.keyDown(window, { key: "j" }));
     expect(useStore.getState().open).toBe("staging-db");
     await act(async () => fireEvent.keyDown(window, { key: "j" }));
@@ -110,5 +111,53 @@ describe("dashboard against the mock daemon", () => {
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText("You are now logged in as [me@example.com].", {}, { timeout: 3000 })).toBeTruthy();
     expect(await within(dialog).findByText("Logged in. Restarting prod-api.")).toBeTruthy();
+  });
+});
+
+describe("list controls against the mock daemon", () => {
+  it("switches the grouping, collapses a group and remembers both", async () => {
+    setApi(mockApi({ configExists: true }));
+    localStorage.clear();
+    useStore.setState({ phase: "loading", tunnels: null, confirm: null, open: null, view: "tunnels", loggingIn: null, editing: null, quitOpen: false });
+    useStore.getState().setPrefs({ groupBy: "profile", collapsed: [], sort: "config", pinned: [], order: [] });
+    render(<App />);
+    await screen.findByText("staging-db");
+    await act(async () => fireEvent.click(within(await screen.findByRole("group", { name: "Group tunnels by" })).getByText("Group")));
+    expect(await screen.findByRole("button", { name: "Collapse daily" })).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Collapse daily" })));
+    expect(screen.getByRole("button", { name: "Expand daily" })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("tunwarden.prefs.v1")!)).toMatchObject({ groupBy: "group", collapsed: ["group:daily"] });
+    await act(async () => fireEvent.click(within(screen.getByRole("group", { name: "Group tunnels by" })).getByText("Profile")));
+    useStore.getState().setPrefs({ groupBy: "profile", collapsed: [] });
+  });
+
+  it("adds a tunnel to a group, once", async () => {
+    const base = mockApi({ configExists: true });
+    const saved: Record<string, unknown>[] = [];
+    setApi({ ...base, saveEntry: async (t, n, o, f) => (saved.push(f), base.saveEntry(t, n, o, f)) });
+    await useStore.getState().addToGroup("staging-db", "weekly");
+    expect(saved).toHaveLength(1);
+    expect(saved[0]!.groups).toEqual(expect.arrayContaining(["weekly"]));
+    expect(saved[0]).not.toHaveProperty("name");
+    await useStore.getState().addToGroup("staging-db", "weekly");
+    expect(saved).toHaveLength(1);
+  });
+
+  it("removes an entry and puts it back with Undo", async () => {
+    const base = mockApi({ configExists: true });
+    const saved: { name: string; old: unknown; fields: Record<string, unknown> }[] = [];
+    setApi({ ...base, saveEntry: async (t, n, o, f) => (saved.push({ name: n, old: o, fields: f }), base.saveEntry(t, n, o, f)) });
+    const add = vi.spyOn(toast, "add");
+    await useStore.getState().removeWithUndo("tunnels", "staging-redis");
+    const removed = add.mock.calls.at(-1)![0];
+    expect(removed.title).toBe("Removed staging-redis");
+    const undo = removed.actionProps as { children: string; onClick: () => void };
+    expect(undo.children).toBe("Undo");
+    undo.onClick();
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.old).toBeNull();
+    expect(saved[0]!.fields).toMatchObject({ type: "ssh-local", host: "bastion" });
+    expect(saved[0]!.fields).not.toHaveProperty("name");
+    add.mockRestore();
   });
 });

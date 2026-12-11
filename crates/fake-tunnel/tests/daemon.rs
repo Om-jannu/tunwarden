@@ -63,6 +63,7 @@ fn in_process(s: &Setup) -> tokio::task::JoinHandle<Result<(), DaemonError>> {
         state_dir: s.state.clone(),
         handle_signals: false,
         auth_interval: None,
+        require_token: None,
         system_events: None,
     };
     tokio::spawn(daemon::run(opts))
@@ -739,4 +740,54 @@ async fn power_loss_restores_tunnels_unless_restore_on_start_is_off() {
         );
     }
     shutdown(&mut c, false).await;
+}
+
+#[tokio::test]
+async fn a_required_token_keeps_out_clients_without_it() {
+    let _turn = PORTS.lock().await;
+    let s = setup("");
+    let opts = daemon::Options {
+        config_path: s.config.clone(),
+        state_dir: s.state.clone(),
+        handle_signals: false,
+        auth_interval: None,
+        require_token: Some(true),
+        system_events: None,
+    };
+    let daemon = tokio::spawn(daemon::run(opts));
+    // The client reads the token file, so it gets in.
+    let mut c = connect(&s.state).await;
+    let token = ipc::read_token(&s.state).expect("the daemon wrote a token");
+    assert_eq!(token.len(), 64);
+    assert!(status(&mut c).await.tunnels.len() == 2);
+
+    // Without the file the hello carries no token and is refused.
+    let saved = s.state.join("ipc.token");
+    let kept = std::fs::read(&saved).unwrap();
+    std::fs::remove_file(&saved).unwrap();
+    match Client::connect(&s.state, "intruder").await {
+        Err(e) => assert!(e.to_string().contains("token"), "{e}"),
+        Ok(_) => panic!("a client without the token was let in"),
+    }
+    // A wrong token is refused too.
+    std::fs::write(&saved, "00".repeat(32)).unwrap();
+    assert!(Client::connect(&s.state, "intruder").await.is_err());
+    std::fs::write(&saved, kept).unwrap();
+
+    shutdown(&mut c, false).await;
+    daemon.await.unwrap().unwrap();
+    assert_eq!(ipc::read_token(&s.state), None, "removed on shutdown");
+}
+
+#[tokio::test]
+async fn no_token_is_needed_where_the_socket_is_private() {
+    let _turn = PORTS.lock().await;
+    let s = setup("");
+    let daemon = in_process(&s);
+    let mut c = connect(&s.state).await;
+    if cfg!(unix) {
+        assert_eq!(ipc::read_token(&s.state), None);
+    }
+    shutdown(&mut c, false).await;
+    daemon.await.unwrap().unwrap();
 }
