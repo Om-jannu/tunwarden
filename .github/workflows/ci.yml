@@ -93,7 +93,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev webkit2gtk-driver xvfb dbus-x11
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev xvfb dbus-x11
+          # WebKitWebDriver: renamed from webkit2gtk-driver in Ubuntu 26.04.
+          sudo apt-get install -y webkitgtk-webdriver || sudo apt-get install -y webkit2gtk-driver
+          command -v WebKitWebDriver
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
@@ -120,6 +123,18 @@ jobs:
       - name: Run the tests (Windows)
         if: runner.os == 'Windows'
         run: pnpm --filter tunwarden-desktop e2e
+      # Edge driver waits for the web view to write DevToolsActivePort into its
+      # data folder. When that fails, show where (and whether) the file was written.
+      - name: WebView2 diagnostics (Windows)
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "DevToolsActivePort files:"
+          Get-ChildItem -Path $env:LOCALAPPDATA, $env:TEMP -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue | Select-Object FullName, LastWriteTime | Format-Table -AutoSize | Out-String -Width 300
+          "The app's data folder:"
+          Get-ChildItem -Path "$env:LOCALAPPDATA\io.github.om-jannu.tunwarden.desktop" -Recurse -Depth 1 -ErrorAction SilentlyContinue | Select-Object FullName | Format-Table -AutoSize | Out-String -Width 300
+          "WebView2 runtime:"
+          Get-ItemProperty -Path "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue | Select-Object pv
       # The tests keep the app's config, state and logs in $RUNNER_TEMP/tunwarden-e2e.
       - name: Keep the app's logs
         if: failure()

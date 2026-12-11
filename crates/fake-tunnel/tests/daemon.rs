@@ -774,6 +774,19 @@ async fn a_required_token_keeps_out_clients_without_it() {
     assert!(Client::connect(&s.state, "intruder").await.is_err());
     std::fs::write(&saved, kept).unwrap();
 
+    // A client of another version may not know about tokens; it still hears
+    // that the versions differ, which is what it needs to fix.
+    let raw = ipc::connect(&ipc::endpoint(&s.state)).await.unwrap();
+    let (read, mut write) = tokio::io::split(raw);
+    let mut lines = BufReader::new(read).lines();
+    let hello = json!({"jsonrpc": "2.0", "id": 1, "method": "hello", "params": {"protocol": 99, "client": "app", "version": "9.0.0"}});
+    write
+        .write_all(format!("{hello}\n").as_bytes())
+        .await
+        .unwrap();
+    let r: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+    assert_eq!(r["error"]["code"], RPC_PROTOCOL_MISMATCH, "{r}");
+
     shutdown(&mut c, false).await;
     daemon.await.unwrap().unwrap();
     assert_eq!(ipc::read_token(&s.state), None, "removed on shutdown");

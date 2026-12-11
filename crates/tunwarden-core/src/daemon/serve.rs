@@ -171,15 +171,6 @@ pub(super) async fn handle(
         }
         method::HELLO => {
             let hello: Hello = params(req)?;
-            if let Some(expected) = &ctx.token
-                && !ipc::token_matches(expected, hello.token.as_deref())
-            {
-                return Err(RpcError::app(
-                    "unauthorized",
-                    "this connection does not carry the daemon's token",
-                    Some("run the command as the user who started the daemon".into()),
-                ));
-            }
             if hello.protocol != PROTOCOL {
                 return Err(RpcError {
                     code: RPC_PROTOCOL_MISMATCH,
@@ -197,6 +188,18 @@ pub(super) async fn handle(
                         ),
                     }),
                 });
+            }
+            // After the version check: a client from another version may not
+            // send a token, and "restart the daemon" is the message it needs. The
+            // mismatch reply tells nothing a token protects.
+            if let Some(expected) = &ctx.token
+                && !ipc::token_matches(expected, hello.token.as_deref())
+            {
+                return Err(RpcError::app(
+                    "unauthorized",
+                    "this connection does not carry the daemon's token",
+                    Some("run the command as the user who started the daemon".into()),
+                ));
             }
             to_value(HelloResult {
                 protocol: PROTOCOL,
