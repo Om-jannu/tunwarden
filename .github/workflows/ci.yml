@@ -86,9 +86,6 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env:
-      # Where the app's config, state and logs go, so a failed run can upload them.
-      E2E_WORK_DIR: ${{ runner.temp }}/tunwarden-e2e
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
@@ -123,6 +120,7 @@ jobs:
       - name: Run the tests (Windows)
         if: runner.os == 'Windows'
         run: pnpm --filter tunwarden-desktop e2e
+      # The tests keep the app's config, state and logs in $RUNNER_TEMP/tunwarden-e2e.
       - name: Keep the app's logs
         if: failure()
         uses: actions/upload-artifact@v7
