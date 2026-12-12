@@ -291,8 +291,8 @@ A small subset of JSON-RPC 2.0, one JSON object per line (JSON Lines), UTF-8.
 Handshake, the first exchange on every connection (FR-53):
 
 ```json
-→ {"jsonrpc":"2.0","id":1,"method":"hello","params":{"protocol":1,"client":"cli","version":"0.1.0"}}
-← {"jsonrpc":"2.0","id":1,"result":{"protocol":1,"daemon_version":"0.1.0"}}
+→ {"jsonrpc":"2.0","id":1,"method":"hello","params":{"protocol":2,"client":"cli","version":"0.1.0"}}
+← {"jsonrpc":"2.0","id":1,"result":{"protocol":2,"daemon_version":"0.1.0"}}
 ```
 
 If the protocol numbers differ, the daemon answers with error code `protocol_mismatch` and both versions. The client then suggests `tunwarden daemon restart`. The protocol number only changes on incompatible changes; adding optional fields does not change it.
@@ -549,7 +549,7 @@ For `gcloud compute start-iap-tunnel`, a listening port is a stronger signal tha
 ```json
 {
   "version": 1,
-  "daemon": { "pid": 4120, "started_at": "2026-11-26T09:00:00Z", "protocol": 1 },
+  "daemon": { "pid": 4120, "started_at": "2026-11-26T09:00:00Z", "protocol": 2 },
   "tunnels": {
     "staging-db": {
       "desired": "running",

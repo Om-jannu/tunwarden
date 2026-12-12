@@ -134,7 +134,8 @@ pub(super) async fn daemon_command(ctx: &Ctx, cmd: DaemonCommand) -> Outcome {
 
 /// Asks the daemon to stop and waits until it is gone. `false` if it was not running.
 pub(super) async fn stop_daemon(ctx: &Ctx, keep: bool) -> Result<bool, Failure> {
-    let mut client = match Client::connect(&ctx.state_dir, "cli").await {
+    // An older daemon is the usual reason to stop one: reach it too.
+    let mut client = match Client::connect_any_version(&ctx.state_dir, "cli").await {
         Ok(c) => c,
         Err(ClientError::NotRunning) => return Ok(false),
         Err(e) => return Err(e.into()),
@@ -145,7 +146,7 @@ pub(super) async fn stop_daemon(ctx: &Ctx, keep: bool) -> Result<bool, Failure> 
     drop(client);
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
-        match Client::connect(&ctx.state_dir, "cli").await {
+        match Client::connect_any_version(&ctx.state_dir, "cli").await {
             Err(ClientError::NotRunning) => return Ok(true),
             _ if Instant::now() > deadline => {
                 return Err("the daemon did not stop within 30 seconds"

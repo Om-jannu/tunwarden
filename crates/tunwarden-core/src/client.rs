@@ -69,6 +69,38 @@ impl Client {
     /// Connects to the daemon for `state_dir` and does the handshake.
     /// `client` names the caller in mismatch messages, for example `cli`.
     pub async fn connect(state_dir: &Path, client: &str) -> Result<Client, ClientError> {
+        Client::connect_speaking(state_dir, client, PROTOCOL).await
+    }
+
+    /// Like [`Client::connect`], but also reaches a daemon from an older
+    /// release, by greeting it in the protocol it speaks. For stopping or
+    /// restarting that daemon: the commands it needs for that (`shutdown`,
+    /// `stop`) keep their shape across protocols, and anything else should use
+    /// `connect` and tell the user to restart the daemon. A daemon that is
+    /// *newer* than this program cannot be reached: nothing says which protocol
+    /// it speaks, and this program cannot know what its commands mean.
+    pub async fn connect_any_version(
+        state_dir: &Path,
+        client: &str,
+    ) -> Result<Client, ClientError> {
+        let first = match Client::connect(state_dir, client).await {
+            Err(e) if e.is_protocol_mismatch() => e,
+            other => return other,
+        };
+        for older in (1..PROTOCOL).rev() {
+            match Client::connect_speaking(state_dir, client, older).await {
+                Err(e) if e.is_protocol_mismatch() => continue,
+                other => return other,
+            }
+        }
+        Err(first)
+    }
+
+    async fn connect_speaking(
+        state_dir: &Path,
+        client: &str,
+        protocol: u32,
+    ) -> Result<Client, ClientError> {
         let stream = ipc::connect(&ipc::endpoint(state_dir)).await.map_err(|e| {
             if ipc::is_not_running(&e) {
                 ClientError::NotRunning
@@ -88,7 +120,7 @@ impl Client {
             .call(
                 method::HELLO,
                 Hello {
-                    protocol: PROTOCOL,
+                    protocol,
                     client: client.to_owned(),
                     version: crate::VERSION.to_owned(),
                     token: ipc::read_token(state_dir),

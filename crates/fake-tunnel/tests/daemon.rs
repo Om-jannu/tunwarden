@@ -345,12 +345,9 @@ async fn handshake_and_version_mismatch() {
         r["error"]["data"]["hint"],
         "run `tunwarden daemon restart` to start the installed version"
     );
-    assert!(
-        r["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("speaks protocol 1, but this app (Tunwarden 9.0.0) speaks protocol 99")
-    );
+    assert!(r["error"]["message"].as_str().unwrap().contains(&format!(
+        "speaks protocol {PROTOCOL}, but this app (Tunwarden 9.0.0) speaks protocol 99"
+    )));
 
     let r = ask(json!("not a request")).await;
     assert_eq!(r["error"]["code"], RPC_PARSE_ERROR);
@@ -803,4 +800,90 @@ async fn no_token_is_needed_where_the_socket_is_private() {
     }
     shutdown(&mut c, false).await;
     daemon.await.unwrap().unwrap();
+}
+
+/// A stand-in for a daemon from an older release: it greets only protocol 1,
+/// answers `daemon.shutdown`, then goes away. Returns what it was sent, as
+/// `hello 2`, `hello 1`, `shutdown`.
+fn fake_old_daemon(state: &Path) -> tokio::task::JoinHandle<Vec<String>> {
+    let mut listener = ipc::Listener::bind(&ipc::endpoint(state)).unwrap();
+    tokio::spawn(async move {
+        let mut seen = Vec::new();
+        loop {
+            let stream = listener.accept().await.unwrap();
+            let (read, mut write) = tokio::io::split(stream);
+            let mut lines = BufReader::new(read).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let req: Value = serde_json::from_str(&line).unwrap();
+                let id = req["id"].clone();
+                let reply = match req["method"].as_str().unwrap() {
+                    "hello" => {
+                        let protocol = req["params"]["protocol"].as_u64().unwrap();
+                        seen.push(format!("hello {protocol}"));
+                        if protocol == 1 {
+                            json!({"jsonrpc": "2.0", "id": id, "result": {"protocol": 1, "daemon_version": "0.1.0", "pid": 1, "config_path": "", "state_dir": ""}})
+                        } else {
+                            json!({"jsonrpc": "2.0", "id": id, "error": {"code": RPC_PROTOCOL_MISMATCH, "message": "the running daemon speaks protocol 1", "data": {"code": "protocol_mismatch", "hint": "run `tunwarden daemon restart`"}}})
+                        }
+                    }
+                    "daemon.shutdown" => {
+                        seen.push("shutdown".into());
+                        write
+                            .write_all(
+                                format!("{}\n", json!({"jsonrpc": "2.0", "id": id, "result": {}}))
+                                    .as_bytes(),
+                            )
+                            .await
+                            .unwrap();
+                        listener.cleanup();
+                        return seen;
+                    }
+                    other => panic!("an older daemon was sent {other}"),
+                };
+                write
+                    .write_all(format!("{reply}\n").as_bytes())
+                    .await
+                    .unwrap();
+            }
+        }
+    })
+}
+
+#[tokio::test]
+async fn an_older_daemon_is_refused_by_connect_but_can_still_be_stopped() {
+    let s = setup("");
+    let old = fake_old_daemon(&s.state);
+
+    // Everyday commands are refused, with the message that says what to do.
+    let refused = Client::connect(&s.state, "test")
+        .await
+        .err()
+        .expect("refused");
+    assert!(refused.is_protocol_mismatch(), "{refused}");
+    assert!(
+        refused.hint().unwrap_or("").contains("daemon restart"),
+        "{refused}"
+    );
+
+    // Stopping it works, by greeting it in its own protocol.
+    let mut c = Client::connect_any_version(&s.state, "test").await.unwrap();
+    assert_eq!(c.hello().protocol, 1);
+    let _: Value = c
+        .call(method::SHUTDOWN, ShutdownParams { keep: true })
+        .await
+        .unwrap();
+    assert_eq!(
+        old.await.unwrap(),
+        [
+            format!("hello {PROTOCOL}"),
+            format!("hello {PROTOCOL}"),
+            "hello 1".into(),
+            "shutdown".into()
+        ]
+    );
+    // And afterwards nothing is running, so a new daemon can start.
+    assert!(matches!(
+        Client::connect_any_version(&s.state, "test").await,
+        Err(ClientError::NotRunning)
+    ));
 }

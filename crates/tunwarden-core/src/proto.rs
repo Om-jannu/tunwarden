@@ -11,7 +11,14 @@ use crate::state::Desired;
 use crate::supervisor::State;
 
 /// Changes only on incompatible changes; adding optional fields keeps it.
-pub const PROTOCOL: u32 = 1;
+///
+/// History:
+/// - 1: the first release.
+/// - 2: 0.2.0. Nothing on the wire became incompatible, but 0.2.0 added config
+///   fields (`health_check`) that a 0.1 daemon rejects. The daemon outlives the
+///   app and the CLI, so a new client could talk to an old daemon unnoticed.
+///   Bumping makes every client say "restart the daemon" instead.
+pub const PROTOCOL: u32 = 2;
 /// Longest accepted message line.
 pub const MAX_LINE: usize = 1024 * 1024;
 

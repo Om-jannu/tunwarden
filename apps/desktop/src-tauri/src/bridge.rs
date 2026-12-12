@@ -436,14 +436,15 @@ pub async fn auth_check(bridge: tauri::State<'_, Bridge>) -> Res<AuthResult> {
 /// (after a version mismatch, FR-53).
 #[tauri::command]
 pub async fn restart_daemon(bridge: tauri::State<'_, Bridge>) -> Res<()> {
-    if let Ok(mut c) = Client::connect(&bridge.state_dir, "desktop").await {
+    // The daemon to replace is usually an older one, so greet it in its protocol.
+    if let Ok(mut c) = Client::connect_any_version(&bridge.state_dir, "desktop").await {
         let _: Result<Value, _> = c
             .call(method::SHUTDOWN, ShutdownParams { keep: true })
             .await;
     }
     for _ in 0..100 {
         if matches!(
-            Client::connect(&bridge.state_dir, "desktop").await,
+            Client::connect_any_version(&bridge.state_dir, "desktop").await,
             Err(ClientError::NotRunning)
         ) {
             break;
@@ -460,7 +461,9 @@ pub async fn quit<R: Runtime>(
     bridge: tauri::State<'_, Bridge>,
     stop_tunnels: bool,
 ) -> Res<()> {
-    if stop_tunnels && let Ok(mut c) = Client::connect(&bridge.state_dir, "desktop").await {
+    if stop_tunnels
+        && let Ok(mut c) = Client::connect_any_version(&bridge.state_dir, "desktop").await
+    {
         let _: ActionResult = c
             .call(
                 method::STOP,
