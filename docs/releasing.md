@@ -20,15 +20,8 @@ A tag with a suffix (`v0.2.0-rc.1`) makes a prerelease: the crates are not publi
 
 1. **`main` is green.** The CI run on the commit you will tag passes on every job, including `e2e` on Linux and Windows.
 2. **Pick the version.** While the version is below 1.0, a new feature bumps the minor number (`0.1.0` to `0.2.0`) and a fix bumps the patch number.
-3. **Set the version in all of these places.** They are not linked:
-   - `Cargo.toml` (`[workspace.package] version`)
-   - `crates/tunwarden-cli/Cargo.toml` (the `tunwarden-core` dependency's `version`)
-   - `apps/desktop/package.json`
-   - `apps/desktop/src-tauri/tauri.conf.json`
-   - `apps/web/package.json`
-   - the status line in `README.md`
-   - then run `cargo check` so `Cargo.lock` follows, and commit that too.
-4. **Write the release notes.** There is no `CHANGELOG.md`, so cargo-dist writes a generic body. Either add a changelog entry or edit the Release text after it is created.
+3. **Set the version everywhere with one command:** `node scripts/set-version.mjs 0.2.0`. It changes `Cargo.toml`, the `tunwarden-core` dependency in `crates/tunwarden-cli/Cargo.toml`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` and `apps/web/package.json`, and updates the workspace crates in `Cargo.lock`. It stops if any file no longer looks the way it expects, so a changed file cannot go out with the old number.
+4. **Check `CHANGELOG.md`.** The version needs a `## 0.2.0` section. The **Desktop app release** workflow copies that section into the GitHub Release body (a prerelease such as `0.2.0-rc.1` uses its base version's section) and adds the install note. Without a section it warns and the Release gets only the install note.
 5. **Check by hand** what automation cannot see (next section).
 
 ## Checks that stay manual
@@ -50,10 +43,10 @@ WebDriver cannot click the tray icon, and it does not support macOS at all. Do t
 
 ## Cutting the release
 
-1. Rehearse with a prerelease tag first: `git tag v0.2.0-rc.1 && git push origin v0.2.0-rc.1`. Set the version to `0.2.0-rc.1` for that commit.
+1. Rehearse with a prerelease: `node scripts/set-version.mjs 0.2.0-rc.1`, commit, push, wait for CI, then `git tag v0.2.0-rc.1 && git push origin v0.2.0-rc.1`.
 2. Watch `release.yml`. Install from the Release on a clean machine: `curl ... | sh` on macOS or Linux, the PowerShell line on Windows.
-3. Run **Desktop app release** with that tag (tick "draft" if you want to review first). Download each installer and run the manual checks above.
-4. When it is good, set the final version, tag `v0.2.0`, push, and repeat steps 2 and 3. For a non-prerelease tag, `publish-crates.yml` publishes to crates.io. It needs the `CARGO_REGISTRY_TOKEN` secret.
+3. Run **Desktop app release**: Actions → Desktop app release → Run workflow. Choose **the tag** (`v0.2.0-rc.1`) in "Use workflow from", not `main`, so the app is built from exactly what you tagged, and type the same tag in the box. Tick "draft" if you want to review first. Download each installer and run the manual checks above.
+4. When it is good, run `node scripts/set-version.mjs 0.2.0`, commit, push, wait for CI, tag `v0.2.0`, push the tag, and repeat steps 2 and 3. For a non-prerelease tag, `publish-crates.yml` publishes to crates.io. It needs the `CARGO_REGISTRY_TOKEN` secret.
 5. Copy the Homebrew formula (`tunwarden.rb`) and the Scoop manifest (`tunwarden.json`) from the Release into `Om-jannu/homebrew-tap` (`Formula/`) and `Om-jannu/scoop-bucket` (`bucket/`). Nothing pushes to those repositories for you.
 
 ## Upgrading: the daemon outlives the app
@@ -76,7 +69,7 @@ Both restarts keep running tunnels. They work against the old daemon because `Cl
 
 **Auto-update.** Not built. It needs the Tauri updater plugin, a signing key pair for update packages (separate from the OS certificates), the public key in `tauri.conf.json`, and the private key as a secret. Do signing first: an updater that installs unsigned builds is a poor base.
 
-## Decisions waiting for you
+## Decisions made
 
-1. **Release the app and CLI together as `0.2.0`, or CLI first?** They share one version number today.
-2. **Which platforms to sign first?** macOS users see a warning and have to find "Open Anyway"; Windows users see SmartScreen. Both need a certificate you buy.
+- **The app and the CLI ship together**, one version number, so `0.2.0` is both.
+- **Unsigned for now.** Signing needs certificates that have not been bought. Every Release says how to open an unsigned app, and `app-release.yml` still checks that the macOS bundle has a complete ad-hoc signature (a partial one makes macOS call the app "damaged"). Revisit when a certificate is available: the steps are under "Not set up yet".

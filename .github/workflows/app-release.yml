@@ -81,3 +81,33 @@ jobs:
           mnt=$(hdiutil attach -nobrowse -readonly -noautoopen "$dmg" | grep -o '/Volumes/.*' | tail -1)
           codesign --verify --deep --strict --verbose=2 "$mnt/Tunwarden.app"
           hdiutil detach "$mnt"
+  # tauri-action above sets the Release body to its own short text, which
+  # replaced the CLI release's notes on v0.1.0. This job puts the version's
+  # section of CHANGELOG.md back, then the install note.
+  notes:
+    name: release notes
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Write the Release body from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          version="${TAG#v}"
+          # A prerelease such as 0.2.0-rc.1 uses the section of 0.2.0.
+          base="${version%%-*}"
+          awk -v ver="$base" '/^## /{ if (found) exit; h=$2; gsub(/[][]/,"",h); if (h==ver) { found=1; next } } found' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::warning::CHANGELOG.md has no section for $base; the Release gets only the install note"
+          fi
+          {
+            echo
+            echo "### Install"
+            echo "The CLI installers and the desktop app installers are attached below. The desktop app is not signed yet: on macOS, open the app once, then System Settings → Privacy & Security → Open Anyway; on Windows, choose More info → Run anyway."
+          } >> notes.md
+          gh release edit "$TAG" --notes-file notes.md

@@ -10,7 +10,7 @@ Tunwarden keeps your tunnels running. It starts SSH forwards and any command tha
 
 It runs on macOS, Linux and Windows. A small background daemon owns the tunnels, so they survive closing the terminal. There is no account, telemetry or network access of its own.
 
-> Status: first release, 0.1.0. The CLI, the daemon and the desktop app run on macOS, Linux and Windows.
+> Status: early releases (0.x). The CLI, the daemon and the desktop app run on macOS, Linux and Windows. See the [changelog](CHANGELOG.md).
 
 ## Install
 
