@@ -10,6 +10,7 @@
         "minWidth": 760,
         "minHeight": 480,
         "resizable": true,
+        "dragDropEnabled": false,
         "visible": false,
         "transparent": true,
         "windowEffects": {

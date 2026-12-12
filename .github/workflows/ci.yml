@@ -120,21 +120,19 @@ jobs:
       - name: Run the tests (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a dbus-launch --exit-with-session pnpm --filter tunwarden-desktop e2e
+      # GitHub's Windows runners run as an elevated administrator (High
+      # integrity). WebView2 ignores the WEBVIEW2_* variables there, including the
+      # debugging port the driver asks for, so the session never starts ("session
+      # not created: DevToolsActivePort file doesn't exist"). gsudo runs the tests
+      # at Medium integrity, as a normal user would.
+      - name: gsudo (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: winget install --id gerardog.gsudo --exact --version 2.6.1 --source winget --installer-type wix --silent --accept-package-agreements --accept-source-agreements
       - name: Run the tests (Windows)
         if: runner.os == 'Windows'
-        run: pnpm --filter tunwarden-desktop e2e
-      # Edge driver waits for the web view to write DevToolsActivePort into its
-      # data folder. When that fails, show where (and whether) the file was written.
-      - name: WebView2 diagnostics (Windows)
-        if: failure() && runner.os == 'Windows'
         shell: pwsh
-        run: |
-          "DevToolsActivePort files:"
-          Get-ChildItem -Path $env:LOCALAPPDATA, $env:TEMP -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue | Select-Object FullName, LastWriteTime | Format-Table -AutoSize | Out-String -Width 300
-          "The app's data folder:"
-          Get-ChildItem -Path "$env:LOCALAPPDATA\io.github.om-jannu.tunwarden.desktop" -Recurse -Depth 1 -ErrorAction SilentlyContinue | Select-Object FullName | Format-Table -AutoSize | Out-String -Width 300
-          "WebView2 runtime:"
-          Get-ItemProperty -Path "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue | Select-Object pv
+        run: '& "$env:ProgramFiles\gsudo\Current\gsudo.exe" --direct --integrity Medium pnpm --filter tunwarden-desktop e2e'
       # The tests keep the app's config, state and logs in $RUNNER_TEMP/tunwarden-e2e.
       - name: Keep the app's logs
         if: failure()
