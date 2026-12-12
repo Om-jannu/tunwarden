@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #12171e; }
+      #root { position: relative; width: 1920px; height: 1080px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1920" data-height="1080">
+      <div id="old" data-composition-id="old" data-composition-src="compositions/old.html" data-start="0" data-duration="7.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="app" data-composition-id="app" data-composition-src="compositions/app.html" data-start="7.4" data-duration="14.2" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="more" data-composition-id="more" data-composition-src="compositions/more.html" data-start="21.6" data-duration="8.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <!-- Music enters with the product (7.4 s) and carries through the flashes; 0.45 keeps its true peak under -1 dBTP. -->
+      <audio id="bed" class="clip" src="assets/audio/bed.wav" data-start="7.4" data-duration="22.6" data-volume="0.45" data-media-start="0" data-fade-in="0.4" data-fade-out="1.6" data-track-index="2"></audio>
+      <!-- Sound on visible actions; each peak lands a frame after its picture. Overlapping effects share lane 4 or 5. -->
+      <audio id="sfx-type-1" class="clip" src="assets/audio/sfx1.mp3" data-start="0.02" data-duration="1.1" data-volume="0.55" data-track-index="3"></audio>
+      <audio id="sfx-type-2" class="clip" src="assets/audio/sfx1.mp3" data-start="2.42" data-duration="1.3" data-volume="0.5" data-media-start="0.2" data-track-index="3"></audio>
+      <audio id="sfx-whoosh" class="clip" src="assets/audio/sfx3.mp3" data-start="6.55" data-duration="1.8" data-volume="0.8" data-track-index="3"></audio>
+      <audio id="sfx-pop-b1" class="clip" src="assets/audio/sfx4.mp3" data-start="9.13" data-duration="0.45" data-volume="0.8" data-track-index="3"></audio>
+      <audio id="sfx-riser" class="clip" src="assets/audio/sfx5.mp3" data-start="12.8" data-duration="2.8" data-volume="0.7" data-media-start="1.6" data-fade-in="0.3" data-track-index="5"></audio>
+      <audio id="sfx-click-1" class="clip" src="assets/audio/sfx2.mp3" data-start="13.13" data-duration="0.2" data-volume="1" data-track-index="3"></audio>
+      <audio id="sfx-pop-1" class="clip" src="assets/audio/sfx4.mp3" data-start="15.63" data-duration="0.45" data-volume="0.8" data-track-index="3"></audio>
+      <audio id="sfx-pop-2" class="clip" src="assets/audio/sfx4.mp3" data-start="15.88" data-duration="0.45" data-volume="0.9" data-playback-rate="1.08" data-track-index="4"></audio>
+      <audio id="sfx-pop-3" class="clip" src="assets/audio/sfx4.mp3" data-start="16.13" data-duration="0.45" data-volume="0.85" data-playback-rate="0.94" data-track-index="3"></audio>
+      <audio id="sfx-pop-4" class="clip" src="assets/audio/sfx4.mp3" data-start="16.38" data-duration="0.45" data-volume="1.0" data-playback-rate="1.12" data-track-index="4"></audio>
+      <audio id="sfx-click-2" class="clip" src="assets/audio/sfx2.mp3" data-start="17.93" data-duration="0.2" data-volume="1" data-track-index="3"></audio>
+      <audio id="sfx-flash-1" class="clip" src="assets/audio/sfx4.mp3" data-start="21.63" data-duration="0.45" data-volume="0.6" data-track-index="3"></audio>
+      <audio id="sfx-flash-2" class="clip" src="assets/audio/sfx4.mp3" data-start="22.23" data-duration="0.45" data-volume="0.6" data-playback-rate="1.06" data-track-index="3"></audio>
+      <audio id="sfx-flash-3" class="clip" src="assets/audio/sfx4.mp3" data-start="22.83" data-duration="0.45" data-volume="0.6" data-playback-rate="0.96" data-track-index="3"></audio>
+      <audio id="sfx-flash-4" class="clip" src="assets/audio/sfx4.mp3" data-start="23.43" data-duration="0.45" data-volume="0.6" data-playback-rate="1.1" data-track-index="3"></audio>
+      <audio id="sfx-flash-5" class="clip" src="assets/audio/sfx4.mp3" data-start="24.03" data-duration="0.45" data-volume="0.6" data-track-index="3"></audio>
+      <audio id="sfx-lamp" class="clip" src="assets/audio/sfx2.mp3" data-start="26.93" data-duration="0.2" data-volume="0.6" data-track-index="3"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

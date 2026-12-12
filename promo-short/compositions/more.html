@@ -1,0 +1,70 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #f6f5f1; font-family: "Inter", sans-serif; color: #1d2420; }
+    #more-ground { position: absolute; inset: 0; background: #12171e; }
+    .fl { position: absolute; inset: 0; overflow: hidden; opacity: 0; background: #171e1b; }
+    .flin { position: absolute; inset: 0; }
+    .flin img { position: absolute; max-width: none; }
+    .fl-label { position: absolute; left: 96px; top: 910px; font-weight: 700; font-size: 80px; line-height: 96px; letter-spacing: -0.02em; white-space: nowrap; }
+    #more-paper { position: absolute; inset: 0; background: #f6f5f1; opacity: 0; }
+    #more-text { position: absolute; left: 96px; top: 400px; font-weight: 700; font-size: 144px; line-height: 168px; letter-spacing: -0.03em; white-space: nowrap; }
+    #more-text .w { display: inline-block; margin-right: 0.24em; opacity: 0; }
+    #end-lockup { position: absolute; left: 475px; top: 296px; width: 970px; height: 288px; opacity: 0; }
+    #end-mark { position: absolute; left: 0; top: 0; width: 288px; height: 288px; }
+    #end-mark img { position: absolute; inset: 0; width: 288px; height: 288px; image-rendering: pixelated; }
+    #end-name { position: absolute; left: 344px; top: 74px; font-weight: 700; font-size: 120px; line-height: 140px; letter-spacing: -0.02em; white-space: nowrap; }
+    #end-tag { position: absolute; left: 0; width: 1920px; top: 664px; text-align: center; font-weight: 500; font-size: 44px; line-height: 58px; }
+    #end-cta { position: absolute; left: 0; width: 1920px; top: 780px; text-align: center; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 40px; line-height: 54px; }
+  </style>
+
+  <div
+    id="root"
+    data-composition-id="more"
+    data-width="1920"
+    data-height="1080"
+    data-composition-variables='[{"id":"wordmark","type":"string","label":"Name","default":"Tunwarden"},{"id":"tagline","type":"string","label":"Tagline","default":"Keeps your tunnels running."},{"id":"cta","type":"string","label":"Call to action","default":"github.com/Om-jannu/tunwarden"}]'
+  >
+    <div id="more-ground"></div>
+    <div id="f1" class="fl"><div class="flin"><img src="assets/ui/Q1-palette.png" alt="" style="left:-480px;top:0px;width:2880px;height:1800px" /></div><div class="fl-label" style="color:#e7e5dd">⌘K</div></div>
+    <div id="f2" class="fl"><div class="flin"><img src="assets/ui/Q2-pin.png" alt="" style="left:0px;top:0px;width:1920px;height:1200px" /></div><div class="fl-label" style="color:#e7e5dd">Pin</div></div>
+    <div id="f3" class="fl"><div class="flin"><img src="assets/ui/Q3-undo.png" alt="" style="left:96px;top:0px;width:1728px;height:1080px" /></div><div class="fl-label" style="color:#e7e5dd">Undo</div></div>
+    <div id="f4" class="fl"><div class="flin"><img src="assets/ui/Q4-filter.png" alt="" style="left:0px;top:0px;width:1920px;height:1200px" /></div><div class="fl-label" style="color:#e7e5dd">Filter</div></div>
+    <div id="f5" class="fl"><div class="flin"><img src="assets/ui/Q5-light.png" alt="" style="left:0px;top:0px;width:1920px;height:1200px" /></div><div class="fl-label" style="color:#1d2420">Light &amp; dark</div></div>
+    <div id="more-paper"></div>
+    <div id="more-text" class="clip" data-start="3.1" data-duration="1.5"><span class="w">And</span><span class="w">a</span><span class="w">lot</span><span class="w">more.</span></div>
+
+    <div id="end-lockup" class="clip" data-start="4.5" data-duration="3.9">
+      <div id="end-mark">
+        <img src="assets/brand/b-signal-failed.svg" alt="" />
+        <img id="end-lamp-green" src="assets/brand/b-signal-running.svg" alt="" style="opacity: 0" />
+      </div>
+      <div id="end-name" data-var-text="wordmark">Tunwarden</div>
+    </div>
+    <div id="end-tag" class="clip" data-start="5.9" data-duration="2.5" data-var-text="tagline">Keeps your tunnels running.</div>
+    <div id="end-cta" class="clip" data-start="6.25" data-duration="2.15" data-var-text="cta">github.com/Om-jannu/tunwarden</div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Five conveniences, 0.6 s each, cut on the beat; each lands with a small punch-in.
+    ["f1", "f2", "f3", "f4", "f5"].forEach((id, i) => {
+      const at = i * 0.6;
+      tl.set("#" + id, { opacity: 1 }, at);
+      tl.set("#" + id, { opacity: 0 }, at + 0.6);
+      tl.fromTo("#" + id + " .flin", { scale: 1.04 }, { scale: 1, duration: 0.3, ease: "power3.out" }, at);
+      tl.fromTo("#" + id + " .fl-label", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, ease: "power2.out" }, at + 0.05);
+    });
+    // The ground floods to paper; "And a lot more." lands word by word and is held.
+    tl.to("#more-ground", { opacity: 0, duration: 0.01 }, 3.0);
+    tl.fromTo("#more-paper", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.inOut" }, 2.85);
+    tl.fromTo("#more-text .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.09, ease: "power2.out" }, 3.15);
+    tl.to("#more-text .w", { opacity: 0, filter: "blur(8px)", duration: 0.2, stagger: 0.03, ease: "power2.in" }, 4.3);
+    // End card: the mark carried in with the red lamp, then the green one.
+    tl.fromTo("#end-lockup", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.4, ease: "power4.out" }, 4.6);
+    tl.to("#end-lamp-green", { opacity: 1, duration: 0.07, ease: "none" }, 5.3);
+    tl.fromTo("#end-name", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.5, ease: "power3.out" }, 5.6);
+    tl.fromTo("#end-tag", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 5.9);
+    tl.fromTo("#end-cta", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 6.25);
+    window.__timelines["more"] = tl;
+  </script>
+</template>

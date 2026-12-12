@@ -1,0 +1,120 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #56627a; font-family: "JetBrains Mono", monospace; }
+    /* The top band: a clock and one line of words, in paper ink (5.6:1 on the stone ground). */
+    #wall-clock { position: absolute; left: 96px; top: 40px; font-weight: 700; font-size: 72px; line-height: 88px; color: #f6f5f1; letter-spacing: -0.02em; }
+    .wall-title { position: absolute; left: 372px; top: 52px; font-family: "Inter", sans-serif; font-weight: 700; font-size: 56px; line-height: 76px; letter-spacing: -0.02em; color: #f6f5f1; white-space: nowrap; }
+    .wall-title .w { display: inline-block; margin-right: 0.26em; }
+    /* The terminal that grows into the app: same colour, under the terminals. */
+    #wall-grow { position: absolute; inset: 0; background: #12171e; z-index: 1; opacity: 0; clip-path: inset(140px 984px 520px 96px round 14px); }
+    .term { position: absolute; width: 840px; height: 420px; background: #12171e; border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); overflow: hidden; z-index: 2; }
+    .term .bar { height: 48px; background: #1b2330; display: flex; align-items: center; padding-left: 18px; gap: 9px; }
+    .term .bar i { width: 14px; height: 14px; border-radius: 7px; background: #3a4558; }
+    .term .bar span { margin-left: 14px; font-size: 28px; color: #c9cfc9; }
+    .term .body { position: relative; padding: 16px 24px; font-size: 28px; line-height: 36px; color: #e7e5dd; }
+    .ln { white-space: pre; width: max-content; }
+    .err b { color: #f0645a; font-weight: 700; }
+    .prompt { position: relative; }
+    .cur { position: absolute; left: 33.6px; top: 5px; width: 15px; height: 28px; background: #e7e5dd; }
+    .typed { display: inline-block; }
+  </style>
+
+  <div id="root" data-composition-id="wall" data-width="1920" data-height="1080">
+    <div id="wall-clock" class="clip" data-start="0" data-duration="7.6">09:41</div>
+    <div id="wall-t1" class="wall-title clip" data-start="2" data-duration="2.8">
+      <span class="w">Four tunnels.</span><span class="w">One expired login.</span>
+    </div>
+    <div id="wall-t2" class="wall-title clip" data-start="4.8" data-duration="2.1">
+      <span class="w">Log in.</span><span class="w">Then restart each one.</span>
+    </div>
+
+    <div id="wall-grow"></div>
+
+    <div id="term1" class="term" style="left: 96px; top: 140px">
+      <div class="bar"><i></i><i></i><i></i><span>staging-db</span></div>
+      <div class="body">
+        <div class="ln">$ gcloud compute start-iap-tunnel db-1 …</div>
+        <div class="ln err">ERROR: (gcloud.compute.start-iap-tunnel)</div>
+        <div class="ln err">There was a problem refreshing your</div>
+        <div class="ln err">current auth tokens:</div>
+        <div class="ln err"><b>Reauthentication failed.</b></div>
+        <div class="ln err">cannot prompt during non-interactive execution.</div>
+        <div class="ln prompt">$ <span class="typed" id="t1-typed">gcloud auth login</span><span class="cur" id="t1-cur"></span></div>
+        <div class="ln" id="t1-login">You are now logged in as [me@example.com].</div>
+      </div>
+    </div>
+    <div id="term2" class="term" style="left: 984px; top: 140px">
+      <div class="bar"><i></i><i></i><i></i><span>staging-api</span></div>
+      <div class="body">
+        <div class="ln">$ gcloud compute start-iap-tunnel api-1 …</div>
+        <div class="ln err t2e">ERROR: (gcloud.compute.start-iap-tunnel)</div>
+        <div class="ln err t2e">There was a problem refreshing your</div>
+        <div class="ln err t2e">current auth tokens:</div>
+        <div class="ln err t2e"><b>Reauthentication failed.</b></div>
+        <div class="ln err t2e">cannot prompt during non-interactive execution.</div>
+        <div class="ln prompt">$ <span class="cur"></span></div>
+      </div>
+    </div>
+    <div id="term3" class="term" style="left: 96px; top: 590px">
+      <div class="bar"><i></i><i></i><i></i><span>prod-db</span></div>
+      <div class="body">
+        <div class="ln">$ gcloud compute start-iap-tunnel db-1 …</div>
+        <div class="ln err t3e">ERROR: (gcloud.compute.start-iap-tunnel)</div>
+        <div class="ln err t3e">There was a problem refreshing your</div>
+        <div class="ln err t3e">current auth tokens:</div>
+        <div class="ln err t3e"><b>Reauthentication failed.</b></div>
+        <div class="ln err t3e">cannot prompt during non-interactive execution.</div>
+        <div class="ln prompt">$ <span class="cur"></span></div>
+      </div>
+    </div>
+    <div id="term4" class="term" style="left: 984px; top: 590px">
+      <div class="bar"><i></i><i></i><i></i><span>prod-api</span></div>
+      <div class="body">
+        <div class="ln">$ gcloud compute ssh app-1 --zone … </div>
+        <div class="ln err t4e">ERROR: (gcloud.compute.ssh)</div>
+        <div class="ln err t4e">There was a problem refreshing your</div>
+        <div class="ln err t4e">current auth tokens:</div>
+        <div class="ln err t4e"><b>Reauthentication failed.</b></div>
+        <div class="ln err t4e">cannot prompt during non-interactive execution.</div>
+        <div class="ln prompt">$ <span class="cur"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const CH = 16.8; // one monospace character at 28 px
+    const reveal = (sel, at, chars, per) =>
+      tl.fromTo(sel, { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: chars * per, ease: "steps(" + chars + ")" }, at);
+
+    // Shot 1: errors print in terminals 2 to 4 (terminal 1 already shows its).
+    [[".t2e", 0.0, [38, 35, 20, 24, 47]], [".t3e", 0.15, [38, 35, 20, 24, 47]], [".t4e", 0.3, [26, 35, 20, 24, 47]]].forEach(([sel, start, lens]) => {
+      let at = start;
+      document.querySelectorAll("#root " + sel).forEach((el, i) => {
+        reveal(el, at, lens[i], 0.0045);
+        at += lens[i] * 0.0045;
+      });
+    });
+
+    // Shot 2: the top line, one word at a time, then held dead still.
+    tl.fromTo("#wall-t1 .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.09, ease: "power2.out" }, 2.0);
+    tl.to("#wall-t1 .w", { opacity: 0, filter: "blur(8px)", duration: 0.2, stagger: 0.03, ease: "power2.in" }, 4.45);
+
+    // Shot 3: the old way. Terminal 1 logs in by hand; the line changes to say so.
+    tl.set("#t1-login", { opacity: 0 }, 0);
+    reveal("#t1-typed", 3.2, 17, 0.035);
+    tl.fromTo("#t1-cur", { x: 0 }, { x: 17 * CH, duration: 17 * 0.035, ease: "steps(17)" }, 3.2);
+    tl.fromTo("#t1-login", { opacity: 0, clipPath: "inset(0 100% 0 0)" }, { opacity: 1, clipPath: "inset(0 0% 0 0)", duration: 42 * 0.01, ease: "steps(42)" }, 4.05);
+    tl.fromTo("#wall-t2 .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.09, ease: "power2.out" }, 4.8);
+
+    // Shot 4: terminal 1 becomes the world. Everything else leaves; its rectangle grows past the frame.
+    tl.to("#wall-t2 .w", { opacity: 0, filter: "blur(8px)", duration: 0.2, stagger: 0.03, ease: "power2.in" }, 6.5);
+    tl.set("#wall-grow", { opacity: 1 }, 6.9);
+    tl.to("#wall-grow", { clipPath: "inset(0px 0px 0px 0px round 0px)", duration: 0.45, ease: "power2.inOut" }, 6.9);
+    tl.to("#term2, #term3, #term4, #wall-clock", { opacity: 0, filter: "blur(10px)", duration: 0.25, stagger: 0.04, ease: "power3.in" }, 6.9);
+    tl.to("#term1 .body, #term1 .bar", { opacity: 0, duration: 0.25, ease: "power2.in" }, 7.0);
+    tl.set("#term1", { opacity: 0 }, 7.3);
+
+    window.__timelines["wall"] = tl;
+  </script>
+</template>

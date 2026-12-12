@@ -1,0 +1,99 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f6f5f1;
+      font-family: "Inter", sans-serif;
+      color: #1d2420;
+    }
+    #end-lockup {
+      position: absolute;
+      left: 475px;
+      top: 296px;
+      width: 970px;
+      height: 288px;
+    }
+    #end-mark {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 288px;
+      height: 288px;
+    }
+    #end-mark img {
+      position: absolute;
+      inset: 0;
+      width: 288px;
+      height: 288px;
+      image-rendering: pixelated;
+    }
+    #end-name {
+      position: absolute;
+      left: 344px;
+      top: 74px;
+      font-weight: 700;
+      font-size: 120px;
+      line-height: 140px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    #end-tag {
+      position: absolute;
+      left: 0;
+      width: 1920px;
+      top: 664px;
+      text-align: center;
+      font-weight: 500;
+      font-size: 40px;
+      line-height: 54px;
+      color: #1d2420;
+    }
+    #end-cta {
+      position: absolute;
+      left: 0;
+      width: 1920px;
+      top: 780px;
+      text-align: center;
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 40px;
+      line-height: 54px;
+      color: #1d2420;
+    }
+  </style>
+
+  <div
+    id="root"
+    data-composition-id="end"
+    data-width="1920"
+    data-height="1080"
+    data-composition-variables='[{"id":"wordmark","type":"string","label":"Name","default":"Tunwarden"},{"id":"tagline","type":"string","label":"Tagline","default":"Free and open source. Local only. No account."},{"id":"cta","type":"string","label":"Call to action","default":"github.com/Om-jannu/tunwarden"}]'
+  >
+    <div id="end-lockup" class="clip" data-start="0" data-duration="6.4">
+      <div id="end-mark">
+        <img id="end-lamp-red" src="assets/brand/b-signal-failed.svg" alt="" />
+        <img id="end-lamp-green" src="assets/brand/b-signal-running.svg" alt="" style="opacity: 0" />
+      </div>
+      <div id="end-name" data-var-text="wordmark">Tunwarden</div>
+    </div>
+    <div id="end-tag" class="clip" data-start="2.1" data-duration="4.3" data-var-text="tagline">Free and open source. Local only. No account.</div>
+    <div id="end-cta" class="clip" data-start="3.1" data-duration="3.3" data-var-text="cta">github.com/Om-jannu/tunwarden</div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // The mark is carried in with the red lamp: the failed state the film began with.
+    tl.fromTo("#end-mark", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.4, ease: "power4.out" }, 0.15);
+    // At 0.8 s the lamp goes green (a two-frame swap on the same grid).
+    tl.to("#end-lamp-green", { opacity: 1, duration: 0.07, ease: "none" }, 0.8);
+    tl.to("#end-lamp-red", { opacity: 0, duration: 0.07, ease: "none" }, 0.8);
+    // The name wipes in beside it.
+    tl.fromTo("#end-name", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.5, ease: "power3.out" }, 1.1);
+    // Tagline, then the address to go to; both held still.
+    tl.fromTo("#end-tag", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 2.1);
+    tl.fromTo("#end-cta", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 3.1);
+    window.__timelines["end"] = tl;
+  </script>
+</template>

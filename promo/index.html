@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #12171e;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1920" data-height="1080">
+      <div
+        id="wall"
+        data-composition-id="wall"
+        data-composition-src="compositions/wall.html"
+        data-start="0"
+        data-duration="7.6"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="app"
+        data-composition-id="app"
+        data-composition-src="compositions/app.html"
+        data-start="7.6"
+        data-duration="16"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="end"
+        data-composition-id="end"
+        data-composition-src="compositions/end.html"
+        data-start="23.6"
+        data-duration="6.4"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <!-- Music: the track from 6 s in, so its quiet middle sits under the old way (0-7.6 s), its build under the product,
+           and its peak (track 25.8 s) lands on the claim at 20.4 s. 0.55 keeps the true peak under -1 dBTP. -->
+      <audio id="bed" class="clip" src="assets/audio/bed.wav" data-start="0" data-duration="22" data-media-start="6" data-volume="0.55" data-fade-in="0.5" data-fade-out="0.8" data-track-index="2"></audio>
+
+      <!-- Sound on visible actions, one lane. Each peak lands a frame after its picture. -->
+      <audio id="sfx-type-1" class="clip" src="assets/audio/sfx1.mp3" data-start="0.02" data-duration="1.1" data-volume="0.55" data-track-index="3"></audio>
+      <audio id="sfx-type-2" class="clip" src="assets/audio/sfx1.mp3" data-start="3.22" data-duration="0.6" data-media-start="0.5" data-volume="0.5" data-track-index="3"></audio>
+      <audio id="sfx-type-3" class="clip" src="assets/audio/sfx1.mp3" data-start="4.07" data-duration="0.45" data-media-start="0.9" data-volume="0.5" data-track-index="3"></audio>
+      <audio id="sfx-whoosh" class="clip" src="assets/audio/sfx3.mp3" data-start="6.55" data-duration="1.8" data-volume="0.8" data-track-index="3"></audio>
+      <audio id="sfx-click" class="clip" src="assets/audio/sfx2.mp3" data-start="11.46" data-duration="0.2" data-volume="1" data-track-index="3"></audio>
+      <audio id="sfx-riser" class="clip" src="assets/audio/sfx5.mp3" data-start="13.9" data-duration="2.8" data-media-start="1.6" data-volume="0.7" data-fade-in="0.3" data-track-index="5"></audio>
+      <audio id="sfx-pop-1" class="clip" src="assets/audio/sfx4.mp3" data-start="15.23" data-duration="0.6" data-volume="0.8" data-track-index="3"></audio>
+      <audio id="sfx-pop-2" class="clip" src="assets/audio/sfx4.mp3" data-start="15.73" data-duration="0.53" data-volume="0.9" data-playback-rate="1.08" data-track-index="4"></audio>
+      <audio id="sfx-pop-3" class="clip" src="assets/audio/sfx4.mp3" data-start="16.23" data-duration="0.6" data-volume="0.85" data-playback-rate="0.94" data-track-index="3"></audio>
+      <audio id="sfx-pop-4" class="clip" src="assets/audio/sfx4.mp3" data-start="16.73" data-duration="0.51" data-volume="1" data-playback-rate="1.12" data-track-index="4"></audio>
+      <audio id="sfx-lamp" class="clip" src="assets/audio/sfx2.mp3" data-start="24.43" data-duration="0.2" data-volume="0.6" data-track-index="3"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

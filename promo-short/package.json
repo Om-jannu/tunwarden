@@ -1,0 +1,11 @@
+{
+  "name": "promo-short",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.10.38 preview",
+    "check": "npx --yes hyperframes@0.10.38 check",
+    "render": "npx --yes hyperframes@0.10.38 render",
+    "share": "npx --yes hyperframes@0.10.38 share"
+  }
+}

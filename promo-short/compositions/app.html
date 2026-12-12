@@ -1,0 +1,148 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #12171e; }
+    #app-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    #app-cam { position: absolute; left: 0; top: 0; width: 2880px; height: 1800px; transform-origin: 0 0; }
+    #app-win { position: absolute; inset: 0; background: #171e1b; }
+    .grp { position: absolute; inset: 0; opacity: 0; }
+    .grp > img { position: absolute; left: 0; top: 0; width: 2880px; height: 1800px; max-width: none; }
+    .band { position: absolute; overflow: hidden; opacity: 0; }
+    #app-dim { position: absolute; inset: 0; background: rgba(10,14,12,0.60); opacity: 0; }
+    #app-dlg { position: absolute; left: 180px; top: 271px; width: 1560px; height: 538px; opacity: 0; }
+    .dlg { position: absolute; inset: 0; overflow: hidden; border-radius: 31px; opacity: 0; }
+    .dlg img { position: absolute; width: 3744px; height: 2340px; max-width: none; left: -1092px; top: -901px; }
+    #app-p1 { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+    #app-p1 img { position: absolute; width: 3744px; height: 2340px; max-width: none; left: -911px; top: -630px; }
+    #app-cursor { position: absolute; left: 0; top: 0; width: 56px; height: 84px; opacity: 0; z-index: 9; }
+    .cap { position: absolute; left: 96px; top: 900px; font-family: "Inter", sans-serif; font-weight: 700; font-size: 72px; line-height: 88px; letter-spacing: -0.02em; color: #e7e5dd; white-space: nowrap; z-index: 8; }
+    .cap .w { display: inline-block; margin-right: 0.24em; opacity: 0; }
+  </style>
+
+  <div id="root" data-composition-id="app" data-width="1920" data-height="1080">
+    <div id="app-stage">
+      <div id="app-cam">
+        <div id="app-win">
+          <div class="grp" id="g-s">
+            <img src="assets/ui/S1-reconnecting.png" alt="" />
+          <div class="band bS r1" style="left:424px;top:243px;width:2456px;height:80px;background:url(assets/ui/S2-running.png) -424px -243px / 2880px 1800px no-repeat"></div>
+          <div class="band bS h1" style="left:424px;top:170px;width:2456px;height:74px;background:url(assets/ui/S2-running.png) -424px -170px / 2880px 1800px no-repeat"></div>
+          <div class="band bS side" style="left:0px;top:0px;width:424px;height:215px;background:url(assets/ui/S2-running.png) -0px -0px / 2880px 1800px no-repeat"></div>
+          </div>
+          <div class="grp" id="g-a">
+            <img src="assets/ui/A-failed.png" alt="" />
+          <div class="band bB r1" style="left:424px;top:386px;width:2456px;height:80px;background:url(assets/ui/B-starting.png) -424px -386px / 2880px 1800px no-repeat"></div>
+          <div class="band bB r2" style="left:424px;top:466px;width:2456px;height:79px;background:url(assets/ui/B-starting.png) -424px -466px / 2880px 1800px no-repeat"></div>
+          <div class="band bB r3" style="left:424px;top:618px;width:2456px;height:80px;background:url(assets/ui/B-starting.png) -424px -618px / 2880px 1800px no-repeat"></div>
+          <div class="band bB r4" style="left:424px;top:698px;width:2456px;height:79px;background:url(assets/ui/B-starting.png) -424px -698px / 2880px 1800px no-repeat"></div>
+          <div class="band bC r1" style="left:424px;top:386px;width:2456px;height:80px;background:url(assets/ui/C-running-banner.png) -424px -386px / 2880px 1800px no-repeat"></div>
+          <div class="band bC r2" style="left:424px;top:466px;width:2456px;height:79px;background:url(assets/ui/C-running-banner.png) -424px -466px / 2880px 1800px no-repeat"></div>
+          <div class="band bC r3" style="left:424px;top:618px;width:2456px;height:80px;background:url(assets/ui/C-running-banner.png) -424px -618px / 2880px 1800px no-repeat"></div>
+          <div class="band bC r4" style="left:424px;top:698px;width:2456px;height:79px;background:url(assets/ui/C-running-banner.png) -424px -698px / 2880px 1800px no-repeat"></div>
+          <div class="band bC h1" style="left:424px;top:313px;width:2456px;height:74px;background:url(assets/ui/C-running-banner.png) -424px -313px / 2880px 1800px no-repeat"></div>
+          <div class="band bC h2" style="left:424px;top:545px;width:2456px;height:73px;background:url(assets/ui/C-running-banner.png) -424px -545px / 2880px 1800px no-repeat"></div>
+          <div class="band bC side" style="left:0px;top:0px;width:424px;height:215px;background:url(assets/ui/C-running-banner.png) -0px -0px / 2880px 1800px no-repeat"></div>
+          </div>
+          <div class="grp" id="g-p"><img src="assets/ui/P0-prod-stopped.png" alt="" /></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="app-dim"></div>
+    <div id="app-dlg">
+      <div class="dlg" id="dlg1" data-layout-allow-overflow><img src="assets/ui/E1-dialog-start.png" alt="" /></div>
+      <div class="dlg" id="dlg2" data-layout-allow-overflow><img src="assets/ui/E2-dialog-mid.png" alt="" /></div>
+      <div class="dlg" id="dlg3" data-layout-allow-overflow><img src="assets/ui/E3-dialog-done.png" alt="" /></div>
+    </div>
+    <div id="app-p1" data-layout-allow-overflow><img src="assets/ui/P1-prod-confirm.png" alt="" /></div>
+
+    <svg id="app-cursor" viewBox="0 0 28 42" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M2 2 L2 33 L10 26 L15.5 39 L21 36.5 L15.8 24 L26 24 Z" fill="#ffffff" stroke="#12171e" stroke-width="2.4" stroke-linejoin="round" />
+    </svg>
+
+    <div id="cap1" class="cap clip" data-start="0.3" data-duration="3.6"><span class="w">It</span><span class="w">reconnects</span><span class="w">by</span><span class="w">itself.</span></div>
+    <div id="cap2" class="cap clip" data-start="4.1" data-duration="5.0"><span class="w">One</span><span class="w">login</span><span class="w">brings</span><span class="w">them</span><span class="w">back.</span></div>
+    <div id="cap3" class="cap clip" data-start="9.3" data-duration="2.7"><span class="w">Production</span><span class="w">asks</span><span class="w">first.</span></div>
+    <div id="cap4" class="cap clip" data-start="12.2" data-duration="2.0"><span class="w">Groups,</span><span class="w">in</span><span class="w">one</span><span class="w">click.</span></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const SWAP_OUT = { opacity: 0, filter: "blur(8px)" };
+    const SWAP_IN = { opacity: 1, filter: "blur(0px)" };
+    const wordsIn = (sel, at) => tl.fromTo(sel + " .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.09, ease: "power2.out" }, at);
+    const wordsOut = (sel, at) => tl.to(sel + " .w", { opacity: 0, filter: "blur(8px)", duration: 0.2, stagger: 0.03, ease: "power2.in" }, at);
+
+    // The camera: one wrapper, framings on x, y, scale (origin: the screenshot's top left).
+    const K = {
+      rows: { x: 0, y: 0, scale: 1 },
+      banner: { x: -400, y: -30, scale: 1 },
+      buttons: { x: -960, y: -30, scale: 1 },
+      prodButtons: { x: 0, y: 0, scale: 0.6667 },
+      headers: { x: -1536, y: -120, scale: 1.2 },
+    };
+    gsap.set("#app-cam", { ...K.rows, transformOrigin: "0 0" });
+    gsap.set(".bS, .bB, .bC", { opacity: 0 });
+    gsap.set("#app-cursor", { x: 2100, y: 760 });
+    const swapGroup = (from, to, at) => {
+      tl.to(from, { ...SWAP_OUT, duration: 0.12, ease: "power2.in" }, at);
+      tl.fromTo(to, SWAP_OUT, { ...SWAP_IN, duration: 0.15, ease: "power2.out" }, at);
+    };
+
+    // B1 (0 - 4.0): it reconnects by itself. The amber row goes green; the sidebar follows.
+    tl.fromTo("#g-s", { opacity: 0, filter: "blur(8px)" }, { ...SWAP_IN, duration: 0.12, ease: "power2.out" }, 0);
+    wordsIn("#cap1", 0.3);
+    tl.fromTo(".bS.r1", SWAP_OUT, { ...SWAP_IN, duration: 0.18, ease: "power2.out" }, 1.7);
+    tl.fromTo(".bS.h1", SWAP_OUT, { ...SWAP_IN, duration: 0.18, ease: "power2.out" }, 1.7);
+    tl.fromTo(".bS.side", SWAP_OUT, { ...SWAP_IN, duration: 0.18, ease: "power2.out" }, 1.75);
+    wordsOut("#cap1", 3.65);
+
+    // B2 (4.0 - 9.2): one login brings them back. Banner, click, dialog, rows.
+    swapGroup("#g-s", "#g-a", 4.0);
+    tl.to("#app-cam", { ...K.banner, duration: 0.01 }, 4.0);
+    wordsIn("#cap2", 4.1);
+    tl.to("#app-cam", { ...K.buttons, duration: 0.4, ease: "power2.inOut" }, 5.0);
+    tl.set("#app-cursor", { opacity: 1 }, 4.9);
+    tl.to("#app-cursor", { x: 1799, duration: 0.75, ease: "power3.out" }, 4.9);
+    tl.to("#app-cursor", { y: 143, duration: 0.75, ease: "power2.inOut" }, 4.9);
+    tl.to("#app-cursor", { scale: 0.86, transformOrigin: "2px 2px", duration: 0.07, ease: "power2.in" }, 5.63);
+    tl.to("#app-cursor", { scale: 1, duration: 0.12, ease: "power2.out" }, 5.7);
+    tl.fromTo("#app-dim", { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "power2.out" }, 5.7);
+    tl.to("#app-cursor", { opacity: 0, duration: 0.1 }, 5.85);
+    tl.fromTo("#app-dlg", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.15, ease: "power3.out" }, 5.7);
+    tl.set("#dlg1", { opacity: 1 }, 5.7);
+    tl.set("#dlg2", { opacity: 1 }, 6.1);
+    tl.set("#dlg3", { opacity: 1 }, 6.5);
+    tl.to("#app-dlg", { opacity: 0, scale: 0.98, filter: "blur(6px)", duration: 0.25, ease: "power3.in" }, 7.6);
+    tl.to("#app-dim", { opacity: 0, duration: 0.25, ease: "power2.in" }, 7.6);
+    tl.to("#app-cam", { ...K.rows, duration: 0.5, ease: "power2.inOut" }, 7.6);
+    ["r1", "r2", "r3", "r4"].forEach((r, i) => {
+      tl.fromTo(".bB." + r, SWAP_OUT, { ...SWAP_IN, duration: 0.15, ease: "power2.out" }, 7.9 + i * 0.1);
+      tl.fromTo(".bC." + r, SWAP_OUT, { ...SWAP_IN, duration: 0.15, ease: "power2.out" }, 8.2 + i * 0.25);
+    });
+    tl.fromTo(".bC.h1", SWAP_OUT, { ...SWAP_IN, duration: 0.15, ease: "power2.out" }, 8.45);
+    tl.fromTo(".bC.h2", SWAP_OUT, { ...SWAP_IN, duration: 0.15, ease: "power2.out" }, 8.95);
+    tl.fromTo(".bC.side", SWAP_OUT, { ...SWAP_IN, duration: 0.15, ease: "power2.out" }, 8.95);
+    wordsOut("#cap2", 8.8);
+
+    // B3 (9.2 - 14.2): production asks first; then the groups' headers.
+    swapGroup("#g-a", "#g-p", 9.2);
+    tl.to("#app-cam", { ...K.rows, duration: 0.01 }, 9.2);
+    wordsIn("#cap3", 9.3);
+    tl.to("#app-cam", { ...K.prodButtons, duration: 0.4, ease: "power2.inOut" }, 9.7);
+    gsap.set("#app-cursor", { x: 2100, y: 760 });
+    tl.set("#app-cursor", { x: 2100, y: 760, opacity: 1 }, 9.6);
+    tl.to("#app-cursor", { x: 1841, duration: 0.8, ease: "power3.out" }, 9.6);
+    tl.to("#app-cursor", { y: 343, duration: 0.8, ease: "power2.inOut" }, 9.6);
+    tl.to("#app-cursor", { scale: 0.86, transformOrigin: "2px 2px", duration: 0.07, ease: "power2.in" }, 10.43);
+    tl.to("#app-cursor", { scale: 1, duration: 0.12, ease: "power2.out" }, 10.5);
+    tl.set("#app-p1", { opacity: 1 }, 10.5);
+    tl.to("#app-cursor", { opacity: 0, duration: 0.1 }, 10.5);
+    tl.set("#app-p1", { opacity: 0 }, 12.0);
+    wordsOut("#cap3", 11.75);
+    tl.to("#app-cam", { ...K.headers, duration: 0.45, ease: "power2.inOut" }, 12.0);
+    wordsIn("#cap4", 12.3);
+    wordsOut("#cap4", 13.95);
+
+    window.__timelines["app"] = tl;
+  </script>
+</template>

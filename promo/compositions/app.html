@@ -1,0 +1,133 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; }
+    #app-paper { position: absolute; inset: 0; background: #f6f5f1; }
+    #app-ground { position: absolute; inset: 0; background: #12171e; }
+    #app-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    #app-cam { position: absolute; left: 0; top: 0; width: 2880px; height: 1800px; transform-origin: 0 0; }
+    #app-win { position: absolute; inset: 0; clip-path: inset(0px 0px 0px 0px round 0px); background: #171e1b; }
+    #app-win img, .band img { position: absolute; width: 2880px; height: 1800px; max-width: none; }
+    .band { position: absolute; overflow: hidden; opacity: 0; }
+    #app-shadow { position: absolute; left: 0; top: 0; width: 2880px; height: 1800px; box-shadow: 0 48px 120px rgba(29, 36, 32, 0.30); border-radius: 28px; opacity: 0; }
+    #app-dim { position: absolute; inset: 0; background: rgba(10, 14, 12, 0.60); opacity: 0; }
+    #app-dlg { position: absolute; left: 180px; top: 271px; width: 1560px; height: 538px; opacity: 0; }
+    .dlg { position: absolute; inset: 0; overflow: hidden; border-radius: 31px; opacity: 0; }
+    .dlg img { position: absolute; width: 3744px; height: 2340px; max-width: none; left: -1092px; top: -901px; }
+    #app-cursor { position: absolute; left: 0; top: 0; width: 56px; height: 84px; opacity: 0; z-index: 9; }
+    #app-claim { position: absolute; left: 96px; top: 112px; font-family: "Inter", sans-serif; font-weight: 700; font-size: 112px; line-height: 132px; letter-spacing: -0.02em; color: #1d2420; white-space: nowrap; }
+    #app-claim .w { display: inline-block; margin-right: 0.24em; opacity: 0; }
+    #app-claim .go { color: #1e9e5a; }
+  </style>
+
+  <div id="root" data-composition-id="app" data-width="1920" data-height="1080">
+    <div id="app-paper"></div>
+    <div id="app-ground"></div>
+
+    <div id="app-stage">
+      <div id="app-cam">
+        <div id="app-shadow"></div>
+        <div id="app-win">
+          <img id="ui-A" src="assets/ui/A-failed.png" alt="" style="left:0;top:0" />
+      <div class="band bB r1" style="left:424px;top:386px;width:2456px;height:80px;background:url(assets/ui/B-starting.png) -424px -386px / 2880px 1800px no-repeat"></div>
+      <div class="band bB r2" style="left:424px;top:466px;width:2456px;height:79px;background:url(assets/ui/B-starting.png) -424px -466px / 2880px 1800px no-repeat"></div>
+      <div class="band bB r3" style="left:424px;top:618px;width:2456px;height:80px;background:url(assets/ui/B-starting.png) -424px -618px / 2880px 1800px no-repeat"></div>
+      <div class="band bB r4" style="left:424px;top:698px;width:2456px;height:79px;background:url(assets/ui/B-starting.png) -424px -698px / 2880px 1800px no-repeat"></div>
+      <div class="band bC r1" style="left:424px;top:386px;width:2456px;height:80px;background:url(assets/ui/C-running-banner.png) -424px -386px / 2880px 1800px no-repeat"></div>
+      <div class="band bC r2" style="left:424px;top:466px;width:2456px;height:79px;background:url(assets/ui/C-running-banner.png) -424px -466px / 2880px 1800px no-repeat"></div>
+      <div class="band bC r3" style="left:424px;top:618px;width:2456px;height:80px;background:url(assets/ui/C-running-banner.png) -424px -618px / 2880px 1800px no-repeat"></div>
+      <div class="band bC r4" style="left:424px;top:698px;width:2456px;height:79px;background:url(assets/ui/C-running-banner.png) -424px -698px / 2880px 1800px no-repeat"></div>
+      <div class="band bC h1" style="left:424px;top:313px;width:2456px;height:74px;background:url(assets/ui/C-running-banner.png) -424px -313px / 2880px 1800px no-repeat"></div>
+      <div class="band bC h2" style="left:424px;top:545px;width:2456px;height:73px;background:url(assets/ui/C-running-banner.png) -424px -545px / 2880px 1800px no-repeat"></div>
+      <div class="band bC side" style="left:0px;top:0px;width:424px;height:215px"><img src="assets/ui/C-running-banner.png" style="left:0px;top:0px" alt="" /></div>
+          <img id="ui-D" src="assets/ui/D-running.png" alt="" style="left:0;top:0;opacity:0" />
+        </div>
+      </div>
+    </div>
+
+    <div id="app-dim"></div>
+    <div id="app-dlg">
+      <div class="dlg" id="dlg1" data-layout-allow-overflow><img src="assets/ui/E1-dialog-start.png" alt="" /></div>
+      <div class="dlg" id="dlg2" data-layout-allow-overflow><img src="assets/ui/E2-dialog-mid.png" alt="" /></div>
+      <div class="dlg" id="dlg3" data-layout-allow-overflow><img src="assets/ui/E3-dialog-done.png" alt="" /></div>
+    </div>
+
+    <svg id="app-cursor" viewBox="0 0 28 42" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M2 2 L2 33 L10 26 L15.5 39 L21 36.5 L15.8 24 L26 24 Z" fill="#ffffff" stroke="#12171e" stroke-width="2.4" stroke-linejoin="round" />
+    </svg>
+
+    <div id="app-claim" class="clip" data-start="11.4" data-duration="4.5">
+      <span class="w">One</span><span class="w">login.</span><span class="w">Everything</span><span class="w go">back.</span>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const SWAP_OUT = { opacity: 0, filter: "blur(8px)" };
+    const SWAP_IN = { opacity: 1, filter: "blur(0px)" };
+
+    // The camera: one wrapper, four framings (x, y, scale), origin at the screenshot's top left.
+    const K = {
+      whole: { x: 0, y: 0, scale: 0.6667 },
+      banner: { x: -400, y: -30, scale: 1 },
+      buttons: { x: -960, y: -30, scale: 1 },
+      rows: { x: 0, y: 0, scale: 1 },
+    };
+    gsap.set("#app-cam", { ...K.whole, transformOrigin: "0 0" });
+    gsap.set(".bB, .bC", { opacity: 0 });
+    gsap.set("#app-cursor", { x: 2100, y: 760 });
+
+    // Shot 5: the app appears out of the dark, whole, then pushes to the banner and is read.
+    tl.fromTo("#app-win", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.12, ease: "power2.out" }, 0);
+    tl.to("#app-cam", { ...K.banner, duration: 0.6, ease: "power2.inOut" }, 0.7);
+
+    // Shot 6: pan to the buttons; the cursor comes in from off-screen and clicks Log in.
+    tl.to("#app-cam", { ...K.buttons, duration: 0.5, ease: "power2.inOut" }, 2.9);
+    tl.set("#app-cursor", { opacity: 1 }, 2.8);
+    tl.to("#app-cursor", { x: 1799, duration: 0.9, ease: "power3.out" }, 2.8);
+    tl.to("#app-cursor", { y: 143, duration: 0.9, ease: "power2.inOut" }, 2.8);
+    tl.to("#app-cursor", { scale: 0.86, transformOrigin: "2px 2px", duration: 0.07, ease: "power2.in" }, 3.83);
+    tl.to("#app-cursor", { scale: 1, duration: 0.12, ease: "power2.out" }, 3.9);
+
+    // Shot 7: the click causes the dialog, on the same frame. Three real states.
+    tl.fromTo("#app-dim", { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "power2.out" }, 3.9);
+    tl.to("#app-cursor", { opacity: 0, duration: 0.12 }, 4.05);
+    tl.fromTo("#app-dlg", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.15, ease: "power3.out" }, 3.9);
+    tl.set("#dlg1", { opacity: 1 }, 3.9);
+    tl.set("#dlg2", { opacity: 1 }, 4.5);
+    tl.set("#dlg3", { opacity: 1 }, 5.1);
+
+    // Shot 8: the dialog leaves; the camera drops to the rows and the sidebar.
+    tl.to("#app-dlg", { opacity: 0, scale: 0.98, filter: "blur(6px)", duration: 0.25, ease: "power3.in" }, 6.6);
+    tl.to("#app-dim", { opacity: 0, duration: 0.25, ease: "power2.in" }, 6.6);
+    tl.to("#app-cam", { ...K.rows, duration: 0.6, ease: "power2.inOut" }, 6.6);
+
+    // Rows: failed to starting (amber), 0.12 s apart; then to running, 0.5 s apart.
+    ["r1", "r2", "r3", "r4"].forEach((r, i) => {
+      tl.fromTo(".bB." + r, SWAP_OUT, { ...SWAP_IN, duration: 0.18, ease: "power2.out" }, 7.0 + i * 0.12);
+      tl.fromTo(".bC." + r, SWAP_OUT, { ...SWAP_IN, duration: 0.18, ease: "power2.out" }, 7.6 + i * 0.5);
+    });
+    tl.fromTo(".bC.h1", SWAP_OUT, { ...SWAP_IN, duration: 0.18, ease: "power2.out" }, 8.1);
+    tl.fromTo(".bC.h2", SWAP_OUT, { ...SWAP_IN, duration: 0.18, ease: "power2.out" }, 9.1);
+    tl.fromTo(".bC.side", SWAP_OUT, { ...SWAP_IN, duration: 0.18, ease: "power2.out" }, 9.3);
+
+    // Shot 9: the banner goes (the real state without it); the camera pulls back to the whole window.
+    tl.fromTo("#ui-D", SWAP_OUT, { ...SWAP_IN, duration: 0.25, ease: "power2.out" }, 9.6);
+    tl.to(".bC", { opacity: 0, duration: 0.01 }, 9.9);
+    tl.to("#app-cam", { ...K.whole, duration: 0.8, ease: "power2.inOut" }, 9.8);
+
+    // Shot 10: the dark ground floods to paper; the window settles under the claim.
+    const SETTLE = { x: 240, y: 400, scale: 0.5 };
+    tl.to("#app-cam", { ...SETTLE, duration: 0.7, ease: "power2.inOut" }, 10.8);
+    tl.to("#app-win", { clipPath: "inset(0px 0px 800px 0px round 28px)", duration: 0.7, ease: "power2.inOut" }, 10.8);
+    tl.to("#app-shadow", { opacity: 1, height: 1000, duration: 0.7, ease: "power2.inOut" }, 10.8);
+    tl.to("#app-ground", { opacity: 0, duration: 0.5, ease: "power2.inOut" }, 10.8);
+
+    // Shot 11: the claim in two halves, per word, then held dead still; then it leaves with the window.
+    tl.fromTo("#app-claim .w:nth-child(-n+2)", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.09, ease: "power2.out" }, 11.5);
+    tl.fromTo("#app-claim .w:nth-child(n+3)", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.09, ease: "power2.out" }, 12.7);
+    tl.to("#app-claim .w", { opacity: 0, filter: "blur(8px)", duration: 0.2, stagger: 0.03, ease: "power2.in" }, 15.55);
+    tl.to("#app-cam, #app-shadow", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 15.7);
+
+    window.__timelines["app"] = tl;
+  </script>
+</template>
