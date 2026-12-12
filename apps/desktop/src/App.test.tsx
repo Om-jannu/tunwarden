@@ -160,4 +160,25 @@ describe("list controls against the mock daemon", () => {
     expect(saved[0]!.fields).not.toHaveProperty("name");
     add.mockRestore();
   });
+
+  it("opens the login dialog when scrollIntoView returns a Promise, as current Chromium does", async () => {
+    // jsdom has no scrollIntoView; this is what WebView2 on Windows has. An effect
+    // that returned it made React call the Promise as a cleanup and unmount the app.
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = () => Promise.resolve() as unknown as undefined;
+    try {
+      setApi(mockApi({ configExists: true }));
+      useStore.setState({ phase: "loading", tunnels: null, confirm: null, open: null, view: "tunnels", loggingIn: null, editing: null, quitOpen: false });
+      render(<App />);
+      await screen.findByText("staging-db");
+      act(() => useStore.setState({ loggingIn: "google" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(await within(dialog).findByText("Logged in. Restarting prod-api.", {}, { timeout: 3000 })).toBeTruthy();
+      // The app is still mounted after the dialog's output scrolled it.
+      expect(screen.getByText("staging-db")).toBeTruthy();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      act(() => useStore.setState({ loggingIn: null }));
+    }
+  });
 });

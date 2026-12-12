@@ -111,7 +111,11 @@ export function LoginRunDialog() {
     return () => stop?.();
   }, [name]);
 
-  useEffect(() => end.current?.scrollIntoView?.({ block: "end" }), [lines]);
+  useEffect(() => {
+    // Not `return`ed: current Chromium's scrollIntoView returns a Promise, and an
+    // effect's return value must be a cleanup function or nothing, or React crashes.
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [lines]);
 
   const close = () => useStore.setState({ loggingIn: null });
   return (

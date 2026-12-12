@@ -42,6 +42,7 @@ While the check fails the tunnel shows `unhealthy` with the reason, and after th
 
 ### Fixes
 
+- **Windows: opening the Log in dialog crashed the app** (the window went blank). Current Chromium, which Windows uses for the app, returns a Promise from `scrollIntoView`, and the dialog returned it from an effect. This is in 0.1.0 too.
 - `tunwarden daemon restart`, and the app's "Restart daemon" button, can stop a daemon from an older release. Before, a protocol change would have made them fail with the very error they are meant to fix.
 - A tunnel that never becomes ready now says why ("not ready within 25 seconds: health check failed: ...") instead of only that it timed out.
 - Drag and drop is enabled on Windows; Tauri's file-drop handling would otherwise block it.

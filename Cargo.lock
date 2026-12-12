@@ -1265,7 +1265,7 @@ dependencies = [
 
 [[package]]
 name = "fake-tunnel"
-version = "0.2.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "nix",
  "serde_json",
@@ -4976,7 +4976,7 @@ dependencies = [
 
 [[package]]
 name = "tunwarden-cli"
-version = "0.2.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "anstream",
  "anstyle",
@@ -4998,7 +4998,7 @@ dependencies = [
 
 [[package]]
 name = "tunwarden-core"
-version = "0.2.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "getrandom 0.3.4",
  "humantime",
@@ -5022,7 +5022,7 @@ dependencies = [
 
 [[package]]
 name = "tunwarden-desktop"
-version = "0.2.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "objc2",
  "objc2-app-kit",
