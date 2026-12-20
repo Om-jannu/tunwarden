@@ -16,6 +16,8 @@ The app is a separate step because every version tag already starts the CLI rele
 
 A tag with a suffix (`v0.2.0-rc.1`) makes a prerelease: the crates are not published and nothing is promoted. Use one to rehearse. The tag must match the crate version exactly (`v0.2.0-rc.1` needs version `0.2.0-rc.1`).
 
+**A prerelease cannot build the Windows `.msi`.** WiX accepts only a numeric pre-release identifier, so `0.2.0-rc.1` fails the Windows job of **Desktop app release** (Linux and macOS build). Rehearse only the CLI release with an `-rc` tag, or run the desktop workflow for the final version only.
+
 ## Before you tag
 
 1. **`main` is green.** The CI run on the commit you will tag passes on every job, including `e2e` on Linux and Windows.
@@ -45,7 +47,7 @@ WebDriver cannot click the tray icon, and it does not support macOS at all. Do t
 
 1. Rehearse with a prerelease: `node scripts/set-version.mjs 0.2.0-rc.1`, commit, push, wait for CI, then `git tag v0.2.0-rc.1 && git push origin v0.2.0-rc.1`.
 2. Watch `release.yml`. Install from the Release on a clean machine: `curl ... | sh` on macOS or Linux, the PowerShell line on Windows.
-3. Run **Desktop app release**: Actions → Desktop app release → Run workflow. Choose **the tag** (`v0.2.0-rc.1`) in "Use workflow from", not `main`, so the app is built from exactly what you tagged, and type the same tag in the box. Tick "draft" if you want to review first. Download each installer and run the manual checks above.
+3. **Wait until `release.yml` has finished and the Release exists**, then run **Desktop app release**. If the app workflow creates the Release first, the CLI `host` job fails with "a release with the same tag name already exists" (it did for v0.2.0; the fix was to download the run's `artifacts-*` and `gh release upload` them). Run it: Actions → Desktop app release → Run workflow. Choose **the tag** (`v0.2.0-rc.1`) in "Use workflow from", not `main`, so the app is built from exactly what you tagged, and type the same tag in the box. Tick "draft" if you want to review first. Download each installer and run the manual checks above.
 4. When it is good, run `node scripts/set-version.mjs 0.2.0`, commit, push, wait for CI, tag `v0.2.0`, push the tag, and repeat steps 2 and 3. For a non-prerelease tag, `publish-crates.yml` publishes to crates.io. It needs the `CARGO_REGISTRY_TOKEN` secret.
 5. Copy the Homebrew formula (`tunwarden.rb`) and the Scoop manifest (`tunwarden.json`) from the Release into `Om-jannu/homebrew-tap` (`Formula/`) and `Om-jannu/scoop-bucket` (`bucket/`). Nothing pushes to those repositories for you.
 

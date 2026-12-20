@@ -2,7 +2,7 @@
 // GitHub release; until then the site points at building from source instead
 // of links that would 404.
 export const release = {
-  version: "0.1.0",
+  version: "0.2.0",
   // The CLI release (release.yml, started by a `vX.Y.Z` tag).
   cli: true,
   // The desktop app (app-release.yml, started by hand for the same tag).

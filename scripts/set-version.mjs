@@ -34,6 +34,8 @@ edit("crates/tunwarden-cli/Cargo.toml", /(tunwarden-core = \{ path = "\.\.\/tunw
 for (const rel of ["apps/desktop/package.json", "apps/web/package.json", "apps/desktop/src-tauri/tauri.conf.json"]) {
   edit(rel, /^(\s*"version": ")[^"]+(")/m, `$1${version}$2`);
 }
+// The website builds the desktop download file names from this version.
+edit("apps/web/src/site.ts", /^(\s*version: ")[^"]+(",)/m, `$1${version}$2`);
 
 // Cargo.lock lists the workspace crates by version; update only those.
 execFileSync("cargo", ["update", "--workspace"], { cwd: root, stdio: "inherit" });
