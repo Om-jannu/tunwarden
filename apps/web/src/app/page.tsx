@@ -45,16 +45,16 @@ export default function Home() {
               controls
               playsInline
               preload="none"
-              poster="/video/seven-terminals.webp"
+              poster="/video/tunwarden-promo.jpg"
               width={1920}
               height={1080}
-              aria-label="Seven tunnel commands in seven terminals, two of them failing, fold into the seven rows of the Tunwarden window, which shows each failure's reason."
+              aria-label="Three tunnel problems in terminals: a tunnel that died unnoticed, a login that expired for four tunnels, and two identical terminals where you cannot tell which is production. Then the Tunwarden window answers each: it reconnects by itself, one login brings the tunnels back, and production asks before it stops."
             >
-              <source src="/video/seven-terminals.mp4" type="video/mp4" />
+              <source src="/video/tunwarden-promo.mp4" type="video/mp4" />
             </video>
             <figcaption>
-              25 seconds, with sound. Seven tunnels in seven terminals, then the same seven in one window. The hosts are
-              the example config&rsquo;s made-up ones; every error on screen is real output.
+              30 seconds, with sound. Three things that go wrong with tunnels held in terminals, and what the desktop
+              app does about each. The hosts and tunnel names are made up; the app shown is the real window on sample data.
             </figcaption>
           </figure>
           <figure className="shot">
