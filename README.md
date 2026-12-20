@@ -6,7 +6,7 @@ Tunwarden keeps your tunnels running. It starts SSH forwards and any command tha
 
 [![Seven tunnel commands in seven terminals fold into the seven rows of the Tunwarden window](docs/brand/seven-terminals.gif)](https://tunwarden.vercel.app/#app-title)
 
-[Watch the 25-second video](https://tunwarden.vercel.app/#app-title) (with sound). The hosts are the example config's made-up ones; every error shown is real output.
+[Watch the video](https://tunwarden.vercel.app/#app-title).
 
 It runs on macOS, Linux and Windows. A small background daemon owns the tunnels, so they survive closing the terminal. There is no account, telemetry or network access of its own.
 

@@ -5,7 +5,7 @@ import { PrimaryInstall } from "@/components/Install";
 import { Pixels } from "@/components/Pixels";
 import { SignalBox } from "@/components/SignalBox";
 import { Terminal } from "@/components/Terminal";
-import { capturedOn, config, expired, login, prodGuard, recovered } from "@/content/transcript";
+import { config, expired, login, prodGuard, recovered } from "@/content/transcript";
 
 export default function Home() {
   return (
@@ -52,10 +52,7 @@ export default function Home() {
             >
               <source src="/video/tunwarden-promo.mp4" type="video/mp4" />
             </video>
-            <figcaption>
-              30 seconds, with sound. Three things that go wrong with tunnels held in terminals, and what the desktop
-              app does about each. The hosts and tunnel names are made up; the app shown is the real window on sample data.
-            </figcaption>
+            <figcaption>The example config&rsquo;s hosts are made up.</figcaption>
           </figure>
           <figure className="shot">
             <a href="/screens/main-dark.webp" className="shot-link" aria-label="Open the screenshot at full size">
@@ -68,15 +65,14 @@ export default function Home() {
               decoding="async"
             />
 </a>
-            <figcaption>Tunwarden 0.1.0 on macOS, with the example config from <code>tunwarden init</code>. Its hosts are made up, so most tunnels stop or fail, each with its reason.</figcaption>
+            <figcaption>The example config from <code>tunwarden init</code>. Its hosts are made up, so most tunnels stop or fail, each with its reason.</figcaption>
           </figure>
         </section>
 
         <section className="section recovery" aria-labelledby="recovery-title">
           <h2 id="recovery-title">One login, and they come back.</h2>
           <p className="section-lede">
-            The same thing as the levers, in a terminal. This is real output from <code>tunwarden</code> 0.1.0, captured
-            on {capturedOn} with demo tunnels and a stand-in login script.
+            The same thing as the levers, in a terminal, with demo tunnels and a stand-in login script.
           </p>
           <ol className="steps">
             <li>

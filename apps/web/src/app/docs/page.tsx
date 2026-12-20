@@ -63,18 +63,21 @@ logged in; restarting prod-api, staging-db`;
 const commands: [string, string][] = [
   ["init", "Write an example config."],
   ["import", "Turn pasted tunnel commands or shell aliases into config entries."],
-  ["list", "List the configured tunnels."],
+  ["list", "List the configured tunnels; --sort name|recent changes the order."],
   ["status", "Show each tunnel's state, port, uptime, restarts and the reason it failed."],
   ["start, stop, restart", "Take names, --group, --profile or --all."],
-  ["logs", "Show a tunnel's log; -f follows it."],
+  ["logs", "Show a tunnel's log; -f follows it, --grep TEXT and --since 10m filter it."],
+  ["groups, group", "List groups and their tunnels; group add and group remove change membership."],
+  ["switch", "Make a group the only thing running: stop every other tunnel, then start the group."],
+  ["validate", "Check the config without starting anything."],
   ["show-command", "Print the exact command a tunnel runs."],
   ["add, edit, remove", "Change entries without opening the file."],
   ["auth, login", "Check logins, or run one and restart the tunnels waiting for it."],
   ["trust", "Accept an SSH host key; it asks before trusting it."],
-  ["doctor", "Check the config, tools, daemon, logins and ports."],
+  ["doctor", "Check the config, tools, daemon, logins and ports; --bundle FILE writes the report and the logs for a bug report."],
   ["daemon", "Start, stop, restart or check the background daemon."],
   ["autostart", "Start the daemon when you log in."],
-  ["config-path", "Show where the config lives."],
+  ["config-path", "Show where the config lives; with a tunnel name, the file and line of its entry."],
   ["completions", "Print shell completions."],
 ];
 
@@ -131,6 +134,13 @@ export default function Docs() {
             ordinary character, so <code>C:\tools\gcloud.cmd</code> needs no quotes; on macOS and Linux it escapes the
             next character. The full example, with AWS and kubectl entries, is{" "}
             <a href={`${repo}/blob/main/crates/tunwarden-cli/example-config.toml`}>example-config.toml</a>.
+          </p>
+
+          <p>
+            A port that is listening does not prove the tunnel works. Add{" "}
+            <code>health_check = "pg_isready -h 127.0.0.1 -p 5433"</code> to a tunnel: a command that must exit 0. While
+            it fails the tunnel shows <code>unhealthy</code> with the reason, and after three failures in a row it
+            restarts. <code>health_timeout_secs</code> (1 to 30, default 5) limits one check.
           </p>
 
           <h2 id="logins">Logins</h2>
@@ -195,6 +205,15 @@ export default function Docs() {
               On the tunnel list, <code>j</code> and <code>k</code> move through tunnels and <code>space</code> starts or
               stops the selected one.
             </li>
+            <li>
+              Group the list by profile, by group or not at all. Group headers show how many are running and can start
+              or stop them all, or stop everything else and start only those.
+            </li>
+            <li>
+              Sort by config order, recently started, problems first or name. Pin tunnels to the top, or drag them into
+              your own order; drop one on a group header to add it to that group.
+            </li>
+            <li>The log pane streams new lines as they are written. Removing a tunnel, profile or login can be undone.</li>
             <li>Closing the window leaves the tunnels running. Quit from the tray menu, and choose whether they keep running.</li>
           </ul>
 
@@ -208,9 +227,9 @@ export default function Docs() {
           <h2 id="limits">Known limits</h2>
           <ul>
             <li>
-              A tunnel counts as healthy while its local port is listening. If the remote side dies but the port stays
-              open, it can show <code>running</code> until the tool itself exits; SSH tunnels exit within 45 seconds
-              through keepalives.
+              Without a <code>health_check</code>, a tunnel counts as healthy while its local port is listening. If the
+              remote side dies but the port stays open, it can show <code>running</code> until the tool itself exits; SSH
+              tunnels exit within 45 seconds through keepalives.
             </li>
             <li>
               For <code>ssh-remote</code>, the server may bind the remote port on IPv6 only when IPv4 is taken, and
